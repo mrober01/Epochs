@@ -17,13 +17,15 @@
 A real-time strategy game that runs from mud huts to motherships. Free, no account, no ads.
 
 - **Battle Arena:** no base. Buy an army, press Fight, best of five.
-- **Last Stand:** hold your town through 12 waves and their bosses. Pick a bonus after each wave.
+- **Story:** five short missions, from the Dark Age to Mars, with stars to earn.
+- **Last Stand:** hold your town through 12 waves and their bosses. After each wave pick a bonus, and stay in your age or move up.
 - **City Builder:** no enemies. Keep people happy and grow a megacity.
 - **God Mode:** control any army and throw meteors.
 - **Quick Battle:** about 20 minutes at 3× pace. Your base builds itself while you pick technology and army.
 - **Classic:** the long game, through eight ages: Dark, Castle, Gunpowder, Industrial, Atomic, Digital, Fusion, Singularity.
 - **51 units, 39 buildings:** knights, trebuchets, muskets, tanks, jets, nuclear bombers, mechs, motherships, and three heroes with special abilities.
 - **Superweapons:** nuclear missiles, EMP, orbital laser, black holes. Reactors melt down if destroyed.
+- **Easy to command:** a troop bar finds your scouts, archers or riders in one tap and sends them with the next.
 - **Soldiers in towers:** send archers or gunners into towers, castles and Town Centers, and shelter villagers during a raid.
 - **A living world:** warm lamplit nights, windmills, ruins and stone circles, sheep, balloons, butterflies, fireflies and fireworks.
 - **Supply crates:** tap the beam of light and someone fetches the prize.

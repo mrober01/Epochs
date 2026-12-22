@@ -146,6 +146,7 @@ export class View {
       const sl = ui.sel.has(b.id); if (sl) R.add(b.x, y + .12, b.z, b.s * .5 + .25, b.p === me ? .3 : 1, b.p === me ? 1 : .3, .35, 2); if ((sl || (b.hp < b.mhp * .995 && this.opts.bars && !far)) && b.type !== 'wall' || (sl)) bar(b, b.x, y + (BUILDINGS[b.type].s * .55 + 1.7), b.z, b.s * .32 + .15);
     }
     for (const c of sim.crates) { if (!this.sees(c.x, c.z) || !this.near(c.x, c.z, 6)) continue; const y = this.groundY(c.x, c.z), T1 = U.uTime.value; this.batch('crate', () => crate_().build(), { cap: 4 }).push(c.x, y + .1 + Math.sin(T1 * 2.4) * .06, c.z, T1 * .8, 1, 0, 0, 0, 0, 1, .8, .2, 0); const p = 1 + Math.sin(T1 * 4) * .06; R.add(c.x, y + .1, c.z, .85 * p, 1, .8, .25, .95); this.fx.S.seg(c.x, y + .4, c.z, c.x, y + 7, c.z, .16, .5, .36, .08); if (fdt && Math.random() < fdt * 7) this.fx.P.add(c.x + Math.random() - .5, y + .2, c.z + Math.random() - .5, { vy: 1.1, s0: .08, s1: .01, life: 1.2, r: 2.4, g: 1.8, b: .5, add: 1 }); }
+    if (sim.story && sim.story.mark) { const q = sim.story.mark, y = this.groundY(q.x, q.z) + .14, p = 1 + Math.sin(U.uTime.value * 3) * .06; R.add(q.x, y, q.z, q.r * p, 1.5, 1.05, .25, .95); R.add(q.x, y, q.z, q.r * (1 - (U.uTime.value * .5 % 1)) , 1.5, 1.05, .25, .5); }
     if (sim.stand && sim.stand.phase === 'calm') for (const q of sim.stand.from) { const p = 1 + Math.sin(U.uTime.value * 3) * .08; R.add(q.x, this.groundY(q.x, q.z) + .12, q.z, 3 * p, 1.4, .2, .12, .95); }
     this.wildlife(fdt, team); this.citizens(fdt); this.ambient(fdt);
     for (const u of sim.units) {

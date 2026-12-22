@@ -4,3 +4,7 @@ node_modules/
 __pycache__/
 dist/site/
 video/clips/
+video/parts/
+video/voiceover/*
+!video/voiceover/notes.json
+video/roughcut.mp4

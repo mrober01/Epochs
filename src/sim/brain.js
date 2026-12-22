@@ -132,7 +132,7 @@ function train(c) {
 function defend(c) {
   const { sim, P, B, army, vills } = c, A = P.attacked; if (!A || sim.tick - A.t > 60) { if (B.def && sim.tick - A.t > 160) { B.def = 0; } return; }
   if (Math.hypot(A.x - c.home.x, A.z - c.home.z) > 42 || !A.b) return; if (B.def && sim.tick - B.def < 40) return; B.def = sim.tick;
-  const ids = army.filter(u => !UNITS[u.type].naval && (u.o.t === 'idle' || (u.wave && Math.hypot(u.x - A.x, u.z - A.z) < 45)) && !u.tgt).map(u => u.id); if (ids.length) sim.cmd(P.i, { c: 'amove', ids, x: A.x, z: A.z });
+  const ids = army.filter(u => !UNITS[u.type].naval && !(P.human && Math.hypot(u.x - A.x, u.z - A.z) > 30) && (u.o.t === 'idle' || (u.wave && Math.hypot(u.x - A.x, u.z - A.z) < 45)) && !u.tgt).map(u => u.id); if (ids.length) sim.cmd(P.i, { c: 'amove', ids, x: A.x, z: A.z });
 }
 function attack(c) {
   const { sim, P, B, army, diff } = c; const now = sim.tick / 10 * (sim.cfg.pace || 1); if (sim.tick / 10 < sim.cfg.peace * 60) return;

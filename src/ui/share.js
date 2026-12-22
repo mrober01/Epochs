@@ -6,6 +6,7 @@ const RANGE = { size: [64, 200], startAge: [0, 7], maxAge: [0, 7], popCap: [50, 
 const FLAGS = ['nukes', 'reveal', 'spectate', 'autoAll', 'helpers', 'puppet'];
 
 export function matchLink(cfg) {
+  if (cfg.mode === 'story') return PLAY_URL; // missions are opened from the menu
   const o = {}; for (const k of [...Object.keys(LISTS), ...Object.keys(RANGE), ...FLAGS]) if (cfg[k] !== undefined) o[k] = cfg[k];
   const me = cfg.players.find(p => p.human); o.foes = cfg.players.filter(p => !p.human).map(p => [p.diff ?? 1, p.team ?? 1]); o.spectate = !me; o.helpers = !!(me && me.auto && me.auto.build); o.autoAll = !!(me && me.autoAll);
   return PLAY_URL + '#play=' + btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

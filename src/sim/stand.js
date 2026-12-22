@@ -1,5 +1,5 @@
 // Last Stand (cfg.mode 'stand'): hold the Town Center against waves from every side. Player 0 = you, player 1 = the Horde (no base, no brain).
-// Loop: calm countdown -> wave -> all dead: new age, survivors re-equipped, pick 1 of 3 perks -> calm. State is in sim.stand (saved).
+// Loop: calm countdown -> wave -> all dead: survivors re-equipped, pick 1 of 3 perks and stay in this age or move up -> calm. State is in sim.stand (saved).
 // Also: supply crates for all normal games (sim.crates).
 import { UNITS, BUILDINGS, DIFFS } from './data.js';
 import { arenaUnits, price } from './modes.js';
@@ -29,6 +29,9 @@ export const PERKS = {
 };
 const mul = (P, ks, v) => { for (const k of ks) P.mul[k] = (P.mul[k] || 1) * v; };
 export const waveAge = (sim, w) => { const a = sim.cfg.startAge, b = sim.cfg.maxAge; return Math.min(b, a + Math.floor((Math.max(1, w) - 1) * (b - a + .99) / (WAVES - 1))); };
+// The Horde's age. After every wave the player decides: stay in this age, or move up (both sides). Buying an age yourself puts you at most one ahead.
+export const era = sim => Math.max(sim.stand.era ?? waveAge(sim, sim.stand.wave), sim.players[0].age - 1);
+export const suggestUp = sim => era(sim) < waveAge(sim, sim.stand.wave + 1);
 
 function drop(sim, P, type, n) { // free units next to home
   const w = sim.walker(P.i), h = P.home; let k = 0; for (let i = 0; i < 90 && k < n; i++) { const a = i * 2.4, r = 3.6 + Math.sqrt(i) * .55, x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r; if (!sim.inMap(x, z) || (!UNITS[type].fly && !w((z | 0) * sim.N + (x | 0)))) continue; sim.emit('spawn', { x, z, p: P.i, k: type }); sim.addUnit(type, P.i, x, z); k++; } sim.refresh();
@@ -56,9 +59,9 @@ function plan(sim) { // choose where the next wave comes from, early enough to w
   if (!A.from.length) A.from.push({ x: sim.starts[1].x, z: sim.starts[1].z });
 }
 function spawnWave(sim) {
-  const A = sim.stand; A.wave++; A.phase = 'fight'; A.t = 0; const E = sim.players[1], age = waveAge(sim, A.wave), diff = E.diff ?? 1; E.age = age; for (const k of ['inf', 'cav', 'veh', 'siege', 'air']) E.mul['a_' + k] = E.mul['h_' + k] = 1 + GROW[diff] * (A.wave - 1); // later waves are tougher, not only bigger
+  const A = sim.stand; A.wave++; A.phase = 'fight'; A.t = 0; const E = sim.players[1], was = A.last ?? sim.cfg.startAge, age = era(sim); A.last = age; const diff = E.diff ?? 1; E.age = age; for (const k of ['inf', 'cav', 'veh', 'siege', 'air']) E.mul['a_' + k] = E.mul['h_' + k] = 1 + GROW[diff] * (A.wave - 1); // later waves are tougher, not only bigger
   const boss = A.wave % 4 === 0 || A.wave === WAVES;
-  let pts = BUDGET[age] * (.22 + .1 * A.wave + .034 * A.wave * A.wave) * HARD[diff]; const L = arenaUnits(age).filter(k => { const d = UNITS[k]; return d.tg !== 'a' && d.age >= age - 1 && d.pop < 8 && !d.nuke && (!d.fly || A.wave > 3); }), W = sim.walker(1), step = waveAge(sim, A.wave - 1) < age ? .8 : 1; pts *= step;
+  let pts = BUDGET[age] * (.22 + .1 * A.wave + .034 * A.wave * A.wave) * HARD[diff]; const L = arenaUnits(age).filter(k => { const d = UNITS[k]; return d.tg !== 'a' && d.age >= age - 1 && d.pop < 8 && !d.nuke && (!d.fly || A.wave > 3); }), W = sim.walker(1), step = was < age ? .8 : 1; pts *= step * .82 ** Math.max(0, waveAge(sim, A.wave) - age); // staying behind: old weapons kill slowly, so the crowd is smaller
   const put = (k, F, i) => { const d = UNITS[k]; for (let j = 0; j < 40; j++) { const a = (i + j) * 2.4, r = Math.sqrt(i + j) * Math.max(.7, d.r * 1.3), x = F.x + Math.cos(a) * r, z = F.z + Math.sin(a) * r; if (!sim.inMap(x, z) || (!d.fly && !W((z | 0) * sim.N + (x | 0)))) continue; const u = sim.addUnit(k, 1, x, z); u.hx = u.x; u.hz = u.z; return u; } };
   let i = 0; for (const F of A.from) { let p = pts / A.from.length; for (let g = 0; g < 40 && p > 0; g++) { const ok = L.filter(k => price(k) <= Math.max(p, 60) && price(k) * 45 > pts); if (!ok.length) break; const k = ok[(sim.rnd() * ok.length) | 0]; if (!put(k, F, i++)) break; p -= price(k); if (i > 110) break; } }
   if (boss) { const u = put(BOSS[age], A.from[0], 0); if (u) { u.big = BOSS_HP[age] * HARD[diff] * (A.wave > WAVES ? 1 + (A.wave - WAVES) * .15 : 1); u.boss = 1; u.hp = u.mhp = Math.round(u.mhp * u.big); } }
@@ -69,7 +72,7 @@ function offer(sim) { const A = sim.stand, P = sim.players[0], L = Object.keys(P
 
 export function standCmd(sim, p, c) {
   const A = sim.stand; if (!A || p !== 0) return false;
-  if (c.c === 'perk') { if (!A.picks || !A.picks.includes(c.k)) return false; const q = PERKS[c.k]; A.picks = null; A.took.push(c.k); if (q.pow) A.pow[c.k] = (A.pow[c.k] || 0) + q.pow; else q.f(sim, sim.players[0]); return true; }
+  if (c.c === 'perk') { if (!A.picks || !A.picks.includes(c.k)) return false; const q = PERKS[c.k], P = sim.players[0], e = era(sim), up = c.up ?? suggestUp(sim); A.picks = null; A.era = e; if (up && e < sim.cfg.maxAge) { A.era = e + 1; if (P.age < A.era) sim.setAge(P, A.era); modernize(sim, P); } A.took.push(c.k); if (q.pow) A.pow[c.k] = (A.pow[c.k] || 0) + q.pow; else q.f(sim, sim.players[0]); return true; }
   if (c.c === 'wavenow') { if (A.phase !== 'calm' || A.t < 20) return false; const n = Math.round(A.t / 10) * (2 + sim.players[0].age * 2); sim.players[0].res.gold += n; A.t = 0; return true; }
   return false;
 }
@@ -78,13 +81,13 @@ export function updateStand(sim) { // every 5 ticks
   if (!P.blds.some(b => b.type === 'tc')) { A.phase = 'lost'; A.picks = null; const won = sim.over; sim.emit('slost', { w: A.wave }); if (!won) sim.win(sim.players[1].team, `Your Town Center fell in wave ${A.wave}`); return; }
   A.t += A.phase === 'calm' ? -5 : 5; if (A.phase === 'calm') { if (A.t <= 0 && !A.picks) spawnWave(sim); return; }
   A.left = 0; for (const u of sim.units) if (u.p === 1 && !u.dead) A.left++; if (A.t % 20 === 0) march(sim); if (A.left && A.t < LIMIT) return;
-  const g = 60 + 45 * A.wave + 60 * P.age; P.res.gold += g; P.res.food += g; const a = waveAge(sim, A.wave + 1); sim.emit('sclear', { n: A.wave, g }); if (P.age < a) sim.setAge(P, a); modernize(sim, P);
+  const g = 60 + 45 * A.wave + 60 * P.age; P.res.gold += g; P.res.food += g; sim.emit('sclear', { n: A.wave, g }); modernize(sim, P);
   A.phase = 'calm'; A.t = CALM; if (A.wave === WAVES) sim.win(P.team, `You held out through all ${WAVES} waves`); offer(sim); plan(sim);
 }
 export { DIFFS };
 
 // ---------------------------------------------------------------- supply crates: run any unit over one to open it
-export const LOOT = { res: ['📦', 'Supplies'], gold: ['🪙', 'Gold'], squad: ['🪖', 'Volunteers join you'], heal: ['💖', 'Everyone nearby is healed'], vet: ['🎖️', 'Nearby troops are promoted'], rage: ['🔥', 'Nearby troops hit 50% harder for 40 seconds'] };
+export const LOOT = { res: ['📦', 'Supplies'], gold: ['🪙', 'Gold'], squad: ['🪖', 'Volunteers join you'], heal: ['💖', 'Everyone nearby is healed'], vet: ['🎖️', 'Nearby troops are promoted'], powder: ['🛢️', 'Powder secured'], rage: ['🔥', 'Nearby troops hit 50% harder for 40 seconds'] };
 export function updateCrates(sim) { // every 5 ticks
   const h = sim.human; if (h < 0 || sim.arena || sim.city || sim.cfg.crates === false || sim.over) return; const L = sim.crates, P = sim.players[h], T = sim.tick; if (sim.crT === undefined) sim.crT = T + 400;
   if (T >= sim.crT) { sim.crT = T + (450 + sim.rnd() * 350) / Math.sqrt(sim.cfg.pace || 1); if (L.length < 3 && P.alive) { const w = sim.walker(h), tc = P.blds.find(b => b.type === 'tc'); for (let i = 0; tc && i < 30; i++) { const a = sim.rnd() * 6.283, r = 9 + sim.rnd() * 20, x = (P.home.x + Math.cos(a) * r | 0) + .5, z = (P.home.z + Math.sin(a) * r | 0) + .5, c = (z | 0) * sim.N + (x | 0); if (!sim.inMap(x, z) || !w(c) || sim.cell[c] || !sim.fog[c]) continue; if (!sim.pf.find(x, z, [tc.x - 2, tc.z - 2, tc.x + 2, tc.z + 2], 1.5, w, 3e4).ok) continue; L.push({ x, z, t: T }); sim.emit('crateup', { x, z }); break; } } }
