@@ -12,11 +12,11 @@ export function speed(sim, u) { const d = UNITS[u.type]; return d.spd * (d.worke
 const turn = (u, a, r) => { const d = angTo(u.dir, a); u.dir += Math.max(-r, Math.min(r, d)); };
 
 function tryStep(sim, u, nx, nz) {
-  const N = sim.N; if (nx < .3 || nz < .3 || nx > N - .3 || nz > N - .3) return false; const w = sim.walker(u.p), c = (nz | 0) * N + (nx | 0);
+  const N = sim.N; if (nx < .3 || nz < .3 || nx > N - .3 || nz > N - .3) return false; const w = sim.walkerOf(u), c = (nz | 0) * N + (nx | 0);
   if (w(c) || !w((u.z | 0) * N + (u.x | 0))) { u.x = nx; u.z = nz; return true; } return false;
 }
 function separate(sim, u, d) {
-  let ax = 0, az = 0; sim.forNear(u.x, u.z, 1.2, e => { if (e === u) return; const f = UNITS[e.type]; if (!!f.fly !== !!d.fly || e.work) return; const dx = u.x - e.x, dz = u.z - e.z, m = (d.r + f.r) * .95, q = dx * dx + dz * dz; if (q < m * m) { const l = Math.sqrt(q); if (l < .01) { ax += (u.id > e.id ? 1 : -1) * .1; az += .05; return; } const k = (m - l) / l * (f.r / (d.r + f.r)); ax += dx * k; az += dz * k; } });
+  let ax = 0, az = 0; sim.forNear(u.x, u.z, 1.2, e => { if (e === u) return; const f = UNITS[e.type]; if (!!f.fly !== !!d.fly || !!f.naval !== !!d.naval || e.work) return; const dx = u.x - e.x, dz = u.z - e.z, m = (d.r + f.r) * .95, q = dx * dx + dz * dz; if (q < m * m) { const l = Math.sqrt(q); if (l < .01) { ax += (u.id > e.id ? 1 : -1) * .1; az += .05; return; } const k = (m - l) / l * (f.r / (d.r + f.r)); ax += dx * k; az += dz * k; } });
   if (ax || az) { const l = Math.hypot(ax, az), m = Math.min(l, .16) / l; if (!tryStep(sim, u, u.x + ax * m, u.z + az * m)) { tryStep(sim, u, u.x + ax * m, u.z) || tryStep(sim, u, u.x, u.z + az * m); } }
 }
 // Walk until within `reach` of rect. Returns 1 arrived, -1 unreachable, 0 on the way.
@@ -45,9 +45,9 @@ function flyPlane(sim, u, d, tx, tz, attack) {
 }
 
 export function acquire(sim, u, d, R) {
-  let best = null, bs = 1e9; if (!d.bldOnly) sim.forNear(u.x, u.z, R, e => { if (!sim.enemy(u.p, e.p)) return; const f = UNITS[e.type]; if (!canHit(d.tg, e)) return; const q = Math.hypot(e.x - u.x, e.z - u.z); if (q > R || (f.stealth && q > 5) || (d.min && q < d.min)) return; const s = q + (f.worker ? 2.5 : 0) + (f.cls === 'bld' ? 5 : 0) + (e.type === 'gate' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
+  let best = null, bs = 1e9; if (!d.bldOnly) sim.forNear(u.x, u.z, R, e => { if (!sim.enemy(u.p, e.p)) return; const f = UNITS[e.type]; if (!canHit(d.tg, e)) return; const q = Math.hypot(e.x - u.x, e.z - u.z); if (f.naval && !d.naval && !d.fly && (d.rng < 2 || q > d.rng)) return; if (d.seaOnly && !f.naval) return; if (d.naval && !f.naval && q > d.rng + 1.5) return; if (q > R || (f.stealth && q > 5) || (d.min && q < d.min)) return; const s = q + (f.worker ? 2.5 : 0) + (f.cls === 'bld' ? 5 : 0) + (e.type === 'gate' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
   if (best && !d.bldOnly) return best; if (d.tg === 'a') return null;
-  for (const P of sim.players) { if (P.team === sim.players[u.p].team || !P.alive) continue; for (const b of P.blds) { const q = sim.dist(u, b); if (q > R || (d.min && q < d.min)) continue; const s = q + (BUILDINGS[b.type].atk ? 0 : b.type === 'wall' ? 9 : 4); if (s < bs) { bs = s; best = b; } } }
+  for (const P of sim.players) { if (P.team === sim.players[u.p].team || !P.alive) continue; for (const b of P.blds) { const q = sim.dist(u, b); if ((d.seaOnly && b.type !== 'dock') || (d.naval && q > d.rng + 1.5)) continue; if (q > R || (d.min && q < d.min)) continue; const s = q + (BUILDINGS[b.type].atk ? 0 : b.type === 'wall' ? 9 : 4); if (s < bs) { bs = s; best = b; } } }
   return best;
 }
 function shoot(sim, u, d, t) {
@@ -56,7 +56,7 @@ function shoot(sim, u, d, t) {
 }
 // Fight target t. Returns false if t is no longer valid.
 function engage(sim, u, d, t, chase) {
-  if (!t || t.dead || !canHit(d.tg, t)) return false; const bl = t.k === 'b', rng = bl ? Math.max(.85, d.rng * (d.rng > 1 ? sim.M(u.p, 'rng') : 1)) : d.rng * (d.rng > 1 ? sim.M(u.p, 'rng') : 1), dist = sim.dist(u, t);
+  if (!t || t.dead || !canHit(d.tg, t) || !d.atk) return false; if (d.seaOnly && !(t.k === 'b' ? t.type === 'dock' : UNITS[t.type].naval)) return false; const bl = t.k === 'b', rng = bl ? Math.max(.85, d.rng * (d.rng > 1 ? sim.M(u.p, 'rng') : 1)) : d.rng * (d.rng > 1 ? sim.M(u.p, 'rng') : 1), dist = sim.dist(u, t);
   if (d.fly === 'plane') { flyPlane(sim, u, d, t.x, t.z, true); const f = Math.abs(angTo(u.dir, Math.atan2(t.x - u.x, t.z - u.z))) < (d.proj === 'airbomb' ? 9 : .6); if (dist < rng && f && u.cd <= 0) shoot(sim, u, d, t); return true; }
   if (d.min && dist < d.min) { if (!chase) return false; const a = Math.atan2(u.x - t.x, u.z - t.z); u.dir = a; tryStep(sim, u, u.x + Math.sin(a) * d.spd * DT, u.z + Math.cos(a) * d.spd * DT); u.mv = 1; return true; }
   if (dist <= rng) { const a = Math.atan2(t.x - u.x, t.z - u.z); if (d.tur) u.tur = a; else turn(u, a, .6); u.path = null; u.pk = ''; if (u.cd <= 0) shoot(sim, u, d, t); return true; }
@@ -65,16 +65,16 @@ function engage(sim, u, d, t, chase) {
 }
 
 function gather(sim, u, d) {
-  const o = u.o, c = u.carry, cap = 10 * sim.M(u.p, 'carry'); let t = sim.ents.get(o.id);
+  const o = u.o, c = u.carry, cap = (d.fisher ? 24 : 10) * sim.M(u.p, 'carry'); let t = sim.ents.get(o.id);
   if (!u.back && (!t || t.dead || (t.k === 'b' && (t.done < 1 || t.p !== u.p)))) { // find a replacement nearby
-    t = o.r ? sim.nearestRes(o.x ?? u.x, o.z ?? u.z, o.r, 14, 0) || (o.r === 'food' ? sim.nearestFarm(u) : null) : null; if (!t) { if (c.n > 0) u.back = 1; else return done(sim, u); } else { o.id = t.id; o.x = t.x; o.z = t.z; u.path = null; u.pk = ''; if (t.k === 'b') t.w = u.id; }
+    t = o.r ? sim.nearestRes(o.x ?? u.x, o.z ?? u.z, o.r, d.fisher ? 40 : 14, 0) || (o.r === 'food' ? sim.nearestFarm(u) : null) : null; if (!t) { if (c.n > 0) u.back = 1; else return done(sim, u); } else { o.id = t.id; o.x = t.x; o.z = t.z; u.path = null; u.pk = ''; if (t.k === 'b') t.w = u.id; }
   }
   if (u.back) {
-    const b = sim.nearestDrop(u); if (!b) { u.work = 0; return; } u.work = 0; const r = goTo(sim, u, d, 'd' + b.id, sim.rect(b), .8);
+    const b = sim.nearestDrop(u); if (!b) { u.work = 0; return; } u.work = 0; const r = goTo(sim, u, d, 'd' + b.id, sim.rect(b), d.fisher ? 1.6 : .8);
     if (r === 1) { sim.players[u.p].res[c.r] += c.n; sim.players[u.p].st.gathered += c.n; c.n = 0; u.back = 0; if (!t || t.dead) { u.back = 0; if (!sim.ents.get(o.id)) o.id = 0; } } else if (r === -1) { c.n = 0; u.back = 0; return done(sim, u); } return;
   }
-  const kind = t.k === 'b' ? 'food' : RESOURCE_NODES[t.type].res; o.r = kind; if (o.x === undefined) { o.x = t.x; o.z = t.z; }
-  if (c.r !== kind) { c.r = kind; c.n = 0; }
+  const kind = t.k === 'b' ? 'food' : RESOURCE_NODES[t.type].res, cr = kind === 'fish' ? 'food' : kind; o.r = kind; if (t.type === 'deer') t.hold = sim.tick + 40; if (o.x === undefined) { o.x = t.x; o.z = t.z; }
+  if (c.r !== cr) { c.r = cr; c.n = 0; }
   const farm = t.k === 'b', g = farm ? goTo(sim, u, d, 'f' + t.id, [t.x + ((u.id % 3) - 1) * .8, t.z + ((u.id >> 1) % 3 - 1) * .8, t.x + ((u.id % 3) - 1) * .8, t.z + ((u.id >> 1) % 3 - 1) * .8], .3) : goTo(sim, u, d, 'g' + t.id, [t.x - .4, t.z - .4, t.x + .4, t.z + .4], .86);
   if (g === -1) { const n = u.fail > 3 ? null : sim.nearestRes(u.x, u.z, kind, 18, t.id); u.fail = (u.fail || 0) + 2; if (n) { o.id = n.id; o.x = n.x; o.z = n.z; u.path = null; u.pk = ''; } else done(sim, u); return; }
   if (g !== 1) { u.work = 0; return; }
@@ -105,7 +105,7 @@ export function updateUnit(sim, u) {
   switch (o.t) {
     case 'gather': gather(sim, u, d); break;
     case 'build': build(sim, u, d); break;
-    case 'attack': { const e = sim.ents.get(o.id); if (!e || !engage(sim, u, d, e, true)) { if (u.q.length) done(sim, u); else { setOrder(u, { t: 'idle' }); u.hx = u.x; u.hz = u.z; } } break; }
+    case 'attack': { const e = sim.ents.get(o.id); if (!e || (o.auto && Math.hypot(u.x - o.x, u.z - o.z) > 14) || !engage(sim, u, d, e, true)) { if (u.q.length) done(sim, u); else { setOrder(u, { t: 'idle' }); u.hx = u.x; u.hz = u.z; } } break; }
     case 'move': {
       if (plane) { if (flyPlane(sim, u, d, o.x, o.z) < 6) { done(sim, u); u.hx = o.x; u.hz = o.z; } break; }
       const r = goTo(sim, u, d, 'm' + o.x.toFixed(1) + '_' + o.z.toFixed(1), [o.x, o.z, o.x, o.z], .25); if (r) done(sim, u);
@@ -128,8 +128,10 @@ export function updateUnit(sim, u) {
       break;
     }
     default: { // idle
-      if (t && u.st !== 'pas') { const far = Math.hypot(u.x - u.hx, u.z - u.hz) > (u.st === 'hold' ? .5 : u.st === 'def' ? 7 : 16); if (far && !plane || !engage(sim, u, d, t, u.st !== 'hold')) { u.tgt = 0; if (far) { u.o = { t: 'move', x: u.hx, z: u.hz }; } } break; }
-      if (!d.worker && u.st !== 'pas' && (T + u.id) % 6 === 0) { const e = acquire(sim, u, d, u.st === 'hold' ? d.rng : d.los); if (e) { u.tgt = e.id; if (!plane && !u.leash) { u.hx = u.x; u.hz = u.z; } break; } }
+      if (t && u.st !== 'pas') { const far = Math.hypot(u.x - u.hx, u.z - u.hz) > (u.st === 'hold' ? .5 : (u.st === 'def' ? 7 : 16) + (T - (u.hit ?? -99) < 50 || T - (u.help ?? -99) < 80 ? 14 : 0)); if (far && !plane || !engage(sim, u, d, t, u.st !== 'hold')) { u.tgt = 0; if (far) { u.o = { t: 'move', x: u.hx, z: u.hz }; } } break; }
+      if (d.fisher) { if ((T + u.id) % 25 === 0) { const f = sim.nearestRes(u.x, u.z, 'fish', 45); if (f && sim.nearestDrop(u)) setOrder(u, { t: 'gather', id: f.id }); } break; }
+      if (!d.worker && u.st !== 'pas' && (T + u.id) % 6 === 0) { const e = acquire(sim, u, d, u.st === 'hold' ? d.rng : d.los); if (e) { u.tgt = e.id; if (!plane && !u.leash && !u.help) { u.hx = u.x; u.hz = u.z; } break; } }
+      if (u.help && T - u.help > 40) { u.help = 0; if (!plane && Math.hypot(u.x - u.hx, u.z - u.hz) > 2) { setOrder(u, { t: 'move', x: u.hx, z: u.hz }); break; } }
       if (plane) flyPlane(sim, u, d, u.hx, u.hz);
     }
   }
@@ -137,7 +139,7 @@ export function updateUnit(sim, u) {
 }
 function swap(o) { const x = o.x, z = o.z; o.x = o.bx; o.z = o.bz; o.bx = x; o.bz = z; }
 function pickExplore(sim, u, o) {
-  const N = sim.N, human = sim.players[u.p].human; let bs = -1e9; o.x = u.x; o.z = u.z; const w = sim.walker(u.p), fly = UNITS[u.type].fly;
+  const N = sim.N, human = sim.players[u.p].human; let bs = -1e9; o.x = u.x; o.z = u.z; const w = sim.walkerOf(u), fly = UNITS[u.type].fly;
   for (let i = 0; i < 24; i++) { const x = 4 + sim.rnd() * (N - 8), z = 4 + sim.rnd() * (N - 8), c = (z | 0) * N + (x | 0); if (!fly && !w(c)) continue; const s = (human && sim.fog[c] === 0 ? 60 : 0) - Math.hypot(x - u.x, z - u.z) * .8 + sim.rnd() * 8; if (s > bs) { bs = s; o.x = x; o.z = z; } }
 }
 export { detonate };

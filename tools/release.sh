@@ -12,7 +12,7 @@ anon() { git -C "$1" config user.name EPOCHS; git -C "$1" config user.email epoc
 # public source snapshot (planning notes stay private)
 git init -q -b main "$T/pub"; anon "$T/pub"; git -C "$T/pub" remote add origin "https://github.com/$OWNER/$REPO.git"
 if git -C "$T/pub" fetch -q origin main 2>/dev/null; then git -C "$T/pub" reset -q --soft FETCH_HEAD; fi
-git archive HEAD | tar -x -C "$T/pub"; rm -f "$T/pub"/{PLAN.md,CLAUDE.md,AGENTS.md}; cp dist/Epochs.html "$T/pub/dist/"
+git archive HEAD | tar -x -C "$T/pub"; rm -rf "$T/pub"/{PLAN.md,video,CLAUDE.md,AGENTS.md}; cp dist/Epochs.html "$T/pub/dist/"
 git -C "$T/pub" add -A; git -C "$T/pub" commit -qm "EPOCHS $V: $TITLE" --allow-empty; git -C "$T/pub" push -q origin main
 # website
 git init -q -b gh-pages "$T/web"; anon "$T/web"; git -C "$T/web" remote add origin "https://github.com/$OWNER/$REPO.git"

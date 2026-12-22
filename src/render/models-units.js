@@ -1,4 +1,5 @@
 // Unit models. Each function returns a Kit. Forward is +Z, ground is y=0. 1 unit = 1 tile, a man is ~0.95 tall.
+import { SEA } from './models-sea.js';
 import { Kit, M, A } from './kit.js';
 const SKIN = '#d9a07a', STEEL = '#aeb8c4', DARK = '#2a2d33', WOOD = '#7a5230', LEATH = '#5d4028', GUN = '#33363c', OLIVE = '#5a6040', CYAN = '#4fe3ff';
 
@@ -78,3 +79,4 @@ export const UNIT_MODELS = {
   starfighter: () => { const k = new Kit(), C = '#e2e7ee'; k.cylc(0, 0, .75, .2, 1.8, { c: C, rx: 1.57, t: .05, m: M.metal }); k.bev(0, -.17, -.55, .7, .34, 1.1, { c: C, m: M.metal, t: .7 }); k.sph(0, .16, .15, .16, { c: '#1a4a66', sz: 2.2, m: M.glass }); k.wing([[-.2, .3], [.2, .3], [1.1, -.9], [1.5, .2], [1.6, -1.15], [.2, -.9], [-.2, -.9], [-1.6, -1.15], [-1.5, .2], [-1.1, -.9]], -.03, .06, { c: C, team: .6, m: M.metal }); for (const s of [-1, 1]) { k.cylc(s * .23, 0, -1.12, .13, .08, { c: CYAN, rx: 1.57, m: M.glow, glow: 3.5 }); k.tubeZ(s * 1.52, 0, .2, .03, .8, { c: '#fff', team: 1, m: M.glow, glow: 1.8 }); } return k; },
   mothership: () => { const k = new Kit(), C = '#8f9aa9', D = '#2d333e'; k.sph(0, 0, 0, 2.5, { c: C, sy: .2, n: 28, m: M.metal }); k.cyl(0, .15, 0, 1.35, .42, { c: D, t: .7, n: 20, m: M.metal }); k.dome(0, .5, 0, .8, { c: '#123a4c', n: 18, m: M.glass }); k.cylc(0, -.55, 0, .7, .4, { c: D, t: 1.6, n: 18, m: M.metal }); k.sph(0, -.75, 0, .45, { c: '#fff', team: 1, m: M.glow, glow: 3.2 }); k.torus(0, 0, 0, 2.5, .1, { c: D, rx: 1.57, m: M.metal }); k.part(A.ring, [0, 0, 0], q => { for (let i = 0; i < 12; i++) { const a = i * .5236; q.boxc(Math.cos(a) * 2.55, 0, Math.sin(a) * 2.55, .14, .1, .34, { c: '#fff', team: 1, ry: -a, m: M.glow, glow: 2.6 }); } for (let i = 0; i < 3; i++) { const a = i * 2.094; q.boxc(Math.cos(a) * 1.9, .3, Math.sin(a) * 1.9, .9, .12, .4, { c: C, ry: -a, m: M.metal }); } }); return k; },
 };
+Object.assign(UNIT_MODELS, SEA);

@@ -1,12 +1,26 @@
 // Damage, projectiles, superweapon strikes, fallout.
 import { UNITS, BUILDINGS, DMG, AGE_ATK, AGE_DT, AGE_PROJ, STRIKES, ABILITIES, rankOf } from './data.js';
+import { setOrder } from './units.js';
 const DT = .1;
-const PSPD = { arrow: 13, bullet: 34, boulder: 8, ball: 14, shell: 20, bomb: 8, rocket: 15, airbomb: 5, plasma: 24, beam: 400, rail: 300 };
+const PSPD = { arrow: 13, bullet: 34, boulder: 8, ball: 14, shell: 20, bomb: 8, rocket: 15, airbomb: 5, plasma: 24, beam: 400, rail: 300, torpedo: 5 };
 const ARC = { arrow: .12, boulder: .45, ball: .12, shell: .12, bomb: .4 };
 
 export const cls = e => e.k === 'b' ? 'bld' : UNITS[e.type].cls;
 export function canHit(tg, e) { const air = e.k === 'u' && !!UNITS[e.type].fly; return tg === 'b' || (tg === 'a') === air; }
 
+// Whoever is hit fights back, and idle soldiers nearby come to help.
+function react(sim, e, d, s, isB) {
+  if (!isB && !d.worker && !d.fisher && d.atk && e.st !== 'pas' && !d.bldOnly && !(d.seaOnly && !(UNITS[s.type] && UNITS[s.type].naval))) {
+    const o = e.o, hits = canHit(d.tg, s); if (!hits && sim.players[e.p].human && !(sim.cantT > sim.tick)) { sim.cantT = sim.tick + 400; sim.emit('cant', { p: e.p, k: e.type, a: s.type, x: e.x, z: e.z }); }
+    if (hits) {
+      const cur = e.tgt && sim.ents.get(e.tgt);
+      if (o.t === 'idle' || o.t === 'amove' || o.t === 'patrol') { if (!cur || (cur.k === 'b' && s.k === 'u')) { e.tgt = s.id; e.path = null; e.pk = ''; } }
+      else if (s.k === 'u' && e.st !== 'hold' && d.fly !== 'plane' && Math.hypot(s.x - e.x, s.z - e.z) < d.rng + 5) { const on = o.t === 'attack' && sim.ents.get(o.id); if ((o.t === 'move' && !o.run) || (o.t === 'attack' && !o.auto && on && on.k === 'b')) { e.q.unshift({ ...o }); setOrder(e, { t: 'attack', id: s.id, auto: 1, x: e.x, z: e.z }); } }
+    }
+  }
+  if (e.callT > sim.tick) return; e.callT = sim.tick + 12;
+  sim.forNear(e.x, e.z, 12, u => { if (u.p !== e.p || u === e || u.tgt || u.dead || (u.o.t !== 'idle' && !(u.o.t === 'move' && !u.o.run && s.k === 'u' && Math.hypot(u.x - s.x, u.z - s.z) < 7)) || (u.st !== 'agg' && u.st !== 'def')) return; const f = UNITS[u.type]; if (f.worker || f.fisher || !f.atk || f.naval || f.bldOnly || !canHit(f.tg, s)) return; if (u.o.t === 'move') { if (f.fly !== 'plane') { u.q.unshift({ ...u.o }); setOrder(u, { t: 'attack', id: s.id, auto: 1, x: u.x, z: u.z }); } return; } u.tgt = s.id; if (!u.help) { u.hx = u.x; u.hz = u.z; } u.help = sim.tick; });
+}
 export function hurt(sim, e, amt, dt, sp, sid) {
   if (!e || e.dead || e.k === 'r') return; const isB = e.k === 'b', d = isB ? BUILDINGS[e.type] : UNITS[e.type], P = sim.players[e.p];
   if (dt !== 'nuke' || amt < 1500) for (const b of P.blds) if (b.shp > 0 && b.done >= 1) { const R = BUILDINGS[b.type].shield; if (R && (b.x - e.x) ** 2 + (b.z - e.z) ** 2 < R * R) { const t = Math.min(b.shp, amt); b.shp -= t; amt -= t; b.sh = sim.tick; if (amt <= 0) return; break; } }
@@ -14,7 +28,7 @@ export function hurt(sim, e, amt, dt, sp, sid) {
   e.hp -= dmg; e.hit = sim.tick;
   if (sp !== undefined && sp !== e.p && e.type !== 'scout' && !(e.o && e.o.t === 'explore') && (!P.attacked || sim.tick - P.attacked.t > 20 || (P.attacked.x - e.x) ** 2 + (P.attacked.z - e.z) ** 2 < 400)) { const fresh = !P.attacked || sim.tick - P.attacked.t > 250; P.attacked = { t: sim.tick, x: e.x, z: e.z, by: sp, b: isB || !!d.worker }; if (fresh) sim.emit('alert', { p: e.p, x: e.x, z: e.z }); }
   if (e.hp <= 0) return kill(sim, e, sp, sid);
-  if (!isB && sid && !e.tgt && sp !== e.p && !d.worker && (e.o.t === 'idle' || e.o.t === 'amove' || e.o.t === 'patrol') && e.st !== 'pas') { const s = sim.ents.get(sid); if (s && s.k !== 'r' && canHit(d.tg, s) && !d.bldOnly) e.tgt = sid; }
+  if (sid && sp !== undefined && sp !== e.p) { const s = sim.ents.get(sid); if (s && !s.dead && s.k !== 'r') react(sim, e, d, s, isB); }
 }
 export function kill(sim, e, sp, sid) {
   if (e.dead) return; const P = sim.players[e.p], K = sp !== undefined && sp !== e.p ? sim.players[sp] : null;
@@ -32,11 +46,11 @@ export function splash(sim, x, z, r, amt, dt, p, sid, air, skip) {
 export function fire(sim, s, t, a) {
   s.atkT = sim.tick; const isU = s.k === 'u', d = isU ? UNITS[s.type] : BUILDINGS[s.type];
   if (!a.proj) { hurt(sim, t, a.atk, a.dt, s.p, s.id); sim.emit('melee', { x: t.x, z: t.z, k: s.type }); return; }
-  const dist = Math.hypot(t.x - s.x, t.z - s.z), sp = PSPD[a.proj], y0 = isU ? (d.fly ? flyY(s.type) : .7 * (d.r > .5 ? 1.3 : 1)) : s.type === 'castle' ? 4 : s.type === 'tower' || s.type === 'lasertower' ? 3.2 : 1.6;
-  const y1 = t.k === 'u' ? (UNITS[t.type].fly ? flyY(t.type) : .5) : .9; let tx = t.x, tz = t.z;
+  const dist = Math.hypot(t.x - s.x, t.z - s.z), sp = PSPD[a.proj], y0 = a.proj === 'torpedo' ? .04 : isU ? (d.fly ? flyY(s.type) : .7 * (d.r > .5 ? 1.3 : 1)) : s.type === 'castle' ? 4 : s.type === 'tower' || s.type === 'lasertower' ? 3.2 : 1.6;
+  const y1 = a.proj === 'torpedo' ? .04 : t.k === 'u' ? (UNITS[t.type].fly ? flyY(t.type) : .5) : .9; let tx = t.x, tz = t.z;
   if (t.k === 'b') { tx += (sim.rnd() - .5) * t.s * .5; tz += (sim.rnd() - .5) * t.s * .5; }
   const dur = Math.max(.05, Math.hypot(dist, y1 - y0) / sp);
-  sim.projs.push({ k: a.proj, p: s.p, sid: s.id, tid: t.id, x: s.x + Math.sin(s.dir) * .4, z: s.z + Math.cos(s.dir) * .4, y: sim.height(s.x, s.z) + y0, tx, tz, y1, t: 0, dur, arc: (ARC[a.proj] || 0) * dist, atk: a.atk, dt: a.dt, spl: a.spl || 0, air: t.k === 'u' && !!UNITS[t.type].fly, id: sim.nextId++, r: sim.rnd() });
+  sim.projs.push({ k: a.proj, p: s.p, sid: s.id, tid: t.id, x: s.x + Math.sin(s.dir) * .4, z: s.z + Math.cos(s.dir) * .4, y: Math.max(0, sim.height(s.x, s.z)) + y0, tx, tz, y1, t: 0, dur, arc: (ARC[a.proj] || 0) * dist, atk: a.atk, dt: a.dt, spl: a.spl || 0, air: t.k === 'u' && !!UNITS[t.type].fly, id: sim.nextId++, r: sim.rnd() });
   sim.emit('fire', { x: s.x, z: s.z, y: y0, k: a.proj, d: s.dir, tx, tz, y1, u: s.type });
 }
 export const flyY = type => ({ heli: 4, drone: 3.6, mothership: 8, nukebomber: 7.5, stealth: 7.5, jet: 6.4, starfighter: 6.8, biplane: 5 }[type] || 6);
@@ -77,7 +91,7 @@ export function updateStrikes(sim) {
     s.t += DT; const S = STRIKES[s.k];
     if (s.k === 'nuke') {
       if (!s.chk && s.t > s.dur - 1.3) { s.chk = 1; for (const b of sim.blds) { const d = BUILDINGS[b.type]; if (d.abm && b.done >= 1 && sim.enemy(s.p, b.p) && b.cd <= 0 && sim.players[b.p].pw > .4 && Math.hypot(b.x - s.x, b.z - s.z) < d.abm) { b.cd = 30; sim.emit('intercept', { x: s.x, z: s.z, sx: s.sx, sz: s.sz, bx: b.x, bz: b.z, p: b.p }); return false; } } }
-      if (s.t >= s.dur) { detonate(sim, s.x, s.z, S.r, S.dmg * (1 + Math.max(0, sim.players[s.p].age - 4) * .35), s.p, 'nuke'); return false; }
+      if (s.t >= s.dur) { detonate(sim, s.x, s.z, S.r, S.dmg * (1 + Math.max(0, (sim.players[s.p] ? sim.players[s.p].age : 5) - 4) * .35), s.p, 'nuke'); return false; }
     } else if (s.k === 'emp') {
       if (s.t >= s.dur) { empPulse(sim, s.x, s.z, S.r, s.p); return false; }
     } else if (s.k === 'barrage') {

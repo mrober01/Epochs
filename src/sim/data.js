@@ -21,16 +21,17 @@ export const AGES = [
 
 // Damage type (row) vs armour class (column)
 export const DMG = {
-  melee:  { inf: 1,   cav: 1,   siege: 1.6, veh: .45, air: 0,   bld: .5 },
-  spear:  { inf: .9,  cav: 2.6, siege: 1.2, veh: .4,  air: 0,   bld: .35 },
-  pierce: { inf: 1.1, cav: .9,  siege: .5,  veh: .25, air: .7,  bld: .15 },
-  bullet: { inf: 1.3, cav: 1.3, siege: .8,  veh: .4,  air: .7,  bld: .25 },
-  shell:  { inf: .8,  cav: 1,   siege: 1.3, veh: 1.3, air: .4,  bld: 1.1 },
-  siege:  { inf: .6,  cav: .6,  siege: 1.2, veh: .8,  air: 0,   bld: 2.6 },
-  missile:{ inf: .7,  cav: .8,  siege: 1.2, veh: 1.7, air: 1.8, bld: .8 },
-  bomb:   { inf: 1.2, cav: 1.2, siege: 1.3, veh: 1.1, air: 0,   bld: 1.8 },
-  energy: { inf: 1.2, cav: 1.2, siege: 1.1, veh: 1.2, air: 1.2, bld: .9 },
-  nuke:   { inf: 1,   cav: 1,   siege: 1,   veh: 1,   air: .8,  bld: 1 },
+  melee:  { inf: 1,   cav: 1,   siege: 1.6, veh: .45, ship: .3, air: 0,   bld: .5 },
+  spear:  { inf: .9,  cav: 2.6, siege: 1.2, veh: .4, ship: .3,  air: 0,   bld: .35 },
+  pierce: { inf: 1.1, cav: .9,  siege: .5,  veh: .25, ship: .5, air: .7,  bld: .15 },
+  bullet: { inf: 1.3, cav: 1.3, siege: .8,  veh: .4, ship: .35,  air: .7,  bld: .25 },
+  shell:  { inf: .8,  cav: 1,   siege: 1.3, veh: 1.3, ship: 1.2, air: .4,  bld: 1.1 },
+  siege:  { inf: .6,  cav: .6,  siege: 1.2, veh: .8, ship: 1.1,  air: 0,   bld: 2.6 },
+  missile:{ inf: .7,  cav: .8,  siege: 1.2, veh: 1.7, ship: 1.5, air: 1.8, bld: .8 },
+  bomb:   { inf: 1.2, cav: 1.2, siege: 1.3, veh: 1.1, ship: 1.4, air: 0,   bld: 1.8 },
+  energy: { inf: 1.2, cav: 1.2, siege: 1.1, veh: 1.2, ship: 1.2, air: 1.2, bld: .9 },
+  torpedo:{ inf: 0,   cav: 0,   siege: 0,   veh: 0,   ship: 2.2, air: 0,  bld: 1.2 },
+  nuke:   { inf: 1,   cav: 1,   siege: 1,   veh: 1, ship: 1,   air: .8,  bld: 1 },
 };
 
 // n name, age, from building, cost, time (s), pop, hp, atk, dt damage type, cls armour class, arm armour,
@@ -78,6 +79,15 @@ export const UNITS = {
   robotank:   { n: 'AI Tank', age: 5, from: 'factory', cost: { gold: 280, oil: 60 }, time: 16, pop: 2, hp: 1000, atk: 72, dt: 'shell', cls: 'veh', arm: 14, rng: 9, cd: 1.3, spd: 2.8, los: 12, tg: 'b', proj: 'shell', spl: .6, tur: 1, regen: 4, r: .7, d: 'Crewless, self-repairing.' },
   mech:       { n: 'Assault Mech', age: 6, from: 'factory', cost: { gold: 420, oil: 60, uran: 20 }, time: 22, pop: 4, hp: 2100, atk: 85, dt: 'energy', cls: 'veh', arm: 18, rng: 9, cd: .8, spd: 2.1, los: 13, tg: 'b', proj: 'plasma', spl: .8, r: .85, d: 'Bipedal war machine.' },
   titan:      { n: 'Titan', age: 7, from: 'factory', cost: { gold: 1100, oil: 200, uran: 120 }, time: 45, pop: 10, hp: 8500, atk: 380, dt: 'energy', cls: 'veh', arm: 28, rng: 12, cd: 1.6, spd: 1.5, los: 16, tg: 'b', proj: 'beam', spl: 1.8, regen: 15, r: 1.5, d: 'A walking city-killer.' },
+  // --- Dock. naval = sails on water; fisher = gathers fish; seaOnly = can only hit ships and docks
+  fishboat:   { n: 'Fishing Boat', age: 0, from: 'dock', cost: { wood: 70 }, time: 9, pop: 1, hp: 90, atk: 0, dt: 'melee', cls: 'ship', arm: 0, rng: .5, cd: 2, spd: 2, los: 8, tg: 'g', naval: 1, fisher: 1, r: .5, d: 'Finds fish by itself and brings in food.' },
+  galley:     { n: 'War Galley', age: 1, from: 'dock', cost: { wood: 110, gold: 40 }, time: 14, pop: 2, hp: 240, atk: 14, dt: 'pierce', cls: 'ship', arm: 3, rng: 7, cd: 1.1, spd: 2.6, los: 10, tg: 'b', proj: 'arrow', naval: 1, r: .7, d: 'Fast oared warship full of archers.' },
+  galleon:    { n: 'Galleon', age: 2, from: 'dock', cost: { wood: 180, gold: 110 }, time: 20, pop: 3, hp: 520, atk: 60, dt: 'siege', cls: 'ship', arm: 5, rng: 9, cd: 2.6, burst: 3, spd: 2.2, los: 11, tg: 'g', proj: 'ball', spl: .9, naval: 1, r: .85, d: 'Rolling broadsides of cannon fire.' },
+  ironclad:   { n: 'Ironclad', age: 3, from: 'dock', cost: { gold: 200, oil: 50 }, time: 22, pop: 3, hp: 1000, atk: 85, dt: 'shell', cls: 'ship', arm: 12, rng: 10, cd: 2.6, spd: 2.1, los: 11, tg: 'g', proj: 'shell', spl: 1, tur: 1, naval: 1, r: .85, d: 'Steam and steel. Laughs at cannonballs.' },
+  battleship: { n: 'Battleship', age: 4, from: 'dock', cost: { gold: 420, oil: 140 }, time: 30, pop: 5, hp: 2400, atk: 210, dt: 'bomb', cls: 'ship', arm: 18, rng: 17, cd: 3.6, burst: 3, spd: 2.1, los: 14, tg: 'g', proj: 'shell', spl: 2, tur: 1, naval: 1, r: 1.1, d: 'Nine big guns that reach far inland.' },
+  submarine:  { n: 'Submarine', age: 4, from: 'dock', cost: { gold: 260, oil: 90 }, time: 22, pop: 3, hp: 620, atk: 240, dt: 'torpedo', cls: 'ship', arm: 8, rng: 8, cd: 4, spd: 2.6, los: 12, tg: 'g', proj: 'torpedo', naval: 1, stealth: 1, seaOnly: 1, r: .75, d: 'Unseen until close. Torpedoes ships and docks.' },
+  destroyer:  { n: 'Missile Destroyer', age: 5, from: 'dock', cost: { gold: 380, oil: 110 }, time: 24, pop: 4, hp: 1800, atk: 120, dt: 'missile', cls: 'ship', arm: 14, rng: 14, cd: 1.5, spd: 3.1, los: 17, tg: 'b', proj: 'rocket', spl: 1, tur: 1, naval: 1, r: .95, d: 'Guided missiles against ships, land and aircraft.' },
+  hydra:      { n: 'Hydra Warship', age: 7, from: 'dock', cost: { gold: 900, oil: 120, uran: 90 }, time: 34, pop: 7, hp: 5600, atk: 420, dt: 'energy', cls: 'ship', arm: 24, rng: 15, cd: 1.4, spd: 3.4, los: 18, tg: 'b', proj: 'beam', spl: 1.4, tur: 1, regen: 12, naval: 1, r: 1.05, d: 'Twin-hulled energy warship that repairs itself.' },
   // --- Airbase
   biplane:    { n: 'Biplane', age: 3, from: 'airbase', cost: { wood: 80, gold: 90, oil: 20 }, time: 14, pop: 2, hp: 160, atk: 9, dt: 'bullet', cls: 'air', arm: 1, rng: 6, cd: .25, spd: 5, los: 13, tg: 'b', proj: 'bullet', fly: 'plane', r: .7, d: 'Dawn of air power.' },
   jet:        { n: 'Jet Fighter', age: 4, from: 'airbase', cost: { gold: 220, oil: 90 }, time: 16, pop: 2, hp: 380, atk: 80, dt: 'missile', cls: 'air', arm: 5, rng: 10, cd: 1.4, spd: 9, los: 16, tg: 'b', proj: 'rocket', spl: .6, fly: 'plane', r: .8, d: 'Air superiority.' },
@@ -115,6 +125,12 @@ export const BUILDINGS = {
   factory:   { n: 'War Factory', age: 3, s: 4, cost: { wood: 200, stone: 150, gold: 100 }, time: 30, hp: 2200, arm: 5, los: 7, pw: -25, cat: 'mil', d: 'Tanks and mechs.' },
   airbase:   { n: 'Airbase', age: 3, s: 5, cost: { wood: 200, stone: 100, gold: 150 }, time: 32, hp: 1900, arm: 4, los: 9, pw: -25, cat: 'mil', d: 'Everything that flies.' },
 
+  dock:      { n: 'Dock', age: 0, s: 3, cost: { wood: 150 }, time: 20, hp: 1400, arm: 3, los: 8, shore: 1, drop: 1, cat: 'mil', d: 'Place on the shoreline. Fishing boats and warships.' },
+
+  park:      { n: 'Park', age: 0, s: 2, cost: { wood: 60 }, time: 8, hp: 200, arm: 0, los: 4, city: 1, cat: 'city', d: 'Trees, benches and a fountain. Makes 90 people happy.' },
+  apartments:{ n: 'Apartments', age: 3, s: 3, cost: { stone: 150, gold: 150 }, time: 22, hp: 1200, arm: 2, los: 5, pop: 20, city: 1, pw: -6, cat: 'city', d: 'Home to as many people as five houses.' },
+  stadium:   { n: 'Stadium', age: 3, s: 4, cost: { stone: 300, gold: 400 }, time: 35, hp: 1800, arm: 3, los: 7, city: 1, pw: -12, cat: 'city', d: 'Match day! Entertains 900 people.' },
+
   wall:      { n: 'Wall', age: 0, s: 1, cost: { stone: 4 }, time: 3, hp: 700, arm: 6, los: 2, wall: 1, cat: 'def', d: 'Drag to draw a line of walls.' },
   gate:      { n: 'Gate', age: 0, s: 1, cost: { stone: 20 }, time: 5, hp: 900, arm: 6, los: 3, wall: 1, gate: 1, cat: 'def', d: 'Lets friends through.' },
   tower:     { n: 'Watch Tower', age: 0, s: 1, cost: { wood: 40, stone: 90 }, time: 18, hp: 900, arm: 5, los: 11, atk: 10, dt: 'pierce', rng: 8.5, cd: 1.3, tg: 'b', proj: 'arrow', ageAtk: 1, cat: 'def', d: 'Guards an area; its weapon modernizes each age.' },
@@ -132,7 +148,8 @@ export const BUILDINGS = {
   ark:       { n: 'Interstellar Ark', age: 7, s: 5, cost: { gold: 4000, oil: 1500, uran: 1000 }, time: 240, hp: 8000, arm: 12, los: 14, pw: -150, ark: 1, cat: 'super', d: 'Finish it to leave Earth and win.' },
 };
 export const HOUSE_POP = [8, 8, 10, 12, 15, 18, 22, 26];
-export const CATS = { eco: ['🌾', 'Economy'], power: ['⚡', 'Power'], mil: ['⚔️', 'Military'], def: ['🛡️', 'Defense'], super: ['☢️', 'Super'] };
+export const ICON = { tc: '🏛️', house: '🏠', storehouse: '📦', farm: '🌾', market: '⚖️', lab: '🔬', oilwell: '🛢️', umine: '⛏️', coalplant: '🏭', nuclear: '☢️', solar: '🔆', fusion: '⚛️', vfarm: '🥬', datacenter: '💾', fabricator: '🧬', barracks: '⚔️', range: '🏹', stable: '🐎', siege: '💣', factory: '🚙', airbase: '✈️', dock: '⚓', castle: '🏰', tower: '🗼', sam: '🚀', lasertower: '🔦', shieldgen: '🛡️', abm: '📡', silo: '☢️', empgen: '🌩️', uplink: '🛰️', horizon: '🌀', wonder: '🏆', ark: '🛸', gate: '🚪', wall: '🧱', park: '🌳', apartments: '🏢', stadium: '🏟️' };
+export const CATS = { city: ['🏙️', 'City'], eco: ['🌾', 'Economy'], power: ['⚡', 'Power'], mil: ['⚔️', 'Military'], def: ['🛡️', 'Defense'], super: ['☢️', 'Super'] };
 
 // Age-scaling for towers / castles / town centers
 export const AGE_ATK = [1, 1.3, 1.9, 2.8, 4.2, 5.5, 9, 13];
@@ -197,8 +214,9 @@ export const RESOURCE_NODES = {
   tree: { res: 'wood', n: 120, name: 'Tree' }, berry: { res: 'food', n: 200, name: 'Berry Bush' },
   gold: { res: 'gold', n: 900, name: 'Gold Vein' }, stone: { res: 'stone', n: 700, name: 'Stone' },
   oil: { res: 'oil', n: 1e9, name: 'Oil Seep', dep: 1 }, uran: { res: 'uran', n: 1e9, name: 'Uranium Deposit', dep: 1 },
+  fish: { res: 'fish', n: 600, name: 'Fish' }, deer: { res: 'food', n: 140, name: 'Deer' },
 };
-export const GATHER = { food: 1.2, wood: 1.15, stone: .95, gold: 1 };
+export const GATHER = { fish: 2.2, food: 1.2, wood: 1.15, stone: .95, gold: 1 };
 
 export const MODULES = {
   workers: ['👷', 'Workers', 'Trains villagers and sends idle ones to work'],

@@ -9,12 +9,12 @@ const queued = (P, u) => { let n = 0; for (const b of P.blds) for (const q of b.
 export function think(sim, P) {
   const A = P.auto, B = P.brain, diff = DIFFS[P.human ? 2 : P.diff];
   if (!P.human) { P.think = diff.think; P.bonus = diff.gather; }
-  const vills = P.units.filter(u => UNITS[u.type].worker), army = P.units.filter(u => !UNITS[u.type].worker && u.type !== 'scout');
+  const vills = P.units.filter(u => UNITS[u.type].worker), army = P.units.filter(u => !UNITS[u.type].worker && !UNITS[u.type].fisher && u.type !== 'scout');
   const tcs = P.blds.filter(b => b.type === 'tc' && b.done >= 1);
   const ctx = { sim, P, A, B, diff, vills, army, tcs, home: tcs[0] || P.blds[0] || P.home, reserve: {} };
   // saving goals: what we refuse to spend on lesser things
   if (A.age && P.age < sim.cfg.maxAge && !P.ageing && vills.length >= Math.min(diff.vills * .55, 9 + P.age * 6)) ctx.reserve = AGES[P.age + 1].cost;
-  if (A.workers) workers(ctx);
+  if (A.workers) { workers(ctx); if (sim.tick % 40 < 20) fishing(ctx); }
   if (A.balance) balance(ctx);
   if (A.build) build(ctx);
   if (A.age) age(ctx);
@@ -49,6 +49,12 @@ function workers(c) {
     const site = P.blds.find(b => b.done < 1 && !vills.some(q => q.o.t === 'build' && q.o.id === b.id)); if (site) { sim.cmd(P.i, { c: 'build', ids: [v.id], id: site.id }); v.o.id = site.id; continue; }
     const k = neediest(c, n); if (sendTo(c, v, k)) n[k]++; else for (const q of ['wood', 'food', 'gold', 'stone']) if (q !== k && sendTo(c, v, q)) { n[q]++; break; }
   }
+}
+function fishing(c) { // a few boats per dock while there is fish nearby
+  const { sim, P } = c; for (const b of P.blds) if (b.type === 'dock' && b.done >= 1 && b.q.length < 1 && P.units.filter(u => UNITS[u.type].fisher).length < 4 && sim.nearestRes(b.x, b.z, 'fish', 30) && canSpend(c, UNITS.fishboat.cost, .6)) sim.cmd(P.i, { c: 'train', id: b.id, u: 'fishboat', n: 1 });
+}
+function shore(c) { // closest legal dock site to home
+  const { sim, P, home, B } = c; if (B.noDock > sim.tick) return null; for (let r = 7; r <= 30; r += 1.5) for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, x = Math.round(home.x + Math.cos(a) * r), z = Math.round(home.z + Math.sin(a) * r); if (sim.canPlace('dock', P.i, x, z)) return [x, z]; } B.noDock = sim.tick + 1200; return null;
 }
 function balance(c) {
   const { sim, P, vills, B } = c; if (sim.tick - (B.bal || 0) < 80) return; B.bal = sim.tick; const n = tally(c), s = wants(c), tot = Object.values(s).reduce((a, b) => a + b, 0), g = Object.values(n).reduce((a, b) => a + b, 0); if (g < 4) return;
@@ -85,6 +91,7 @@ function build(c) {
   if (P.pwUse > P.pwMake * .92 || (P.pwUse && P.pwMake - P.pwUse < 30)) { const t = ['fusion', 'nuclear', 'solar', 'coalplant'].find(t => sim.buildable(t, P.i) && ok(t)); if (t && !sites.some(s => BUILDINGS[s.type].pw > 0) && near(t, 9, 26)) return; }
   // ordered wish list: [type, how many, minimum villagers]
   const W = [['barracks', 1, 9], ['storehouse', 1, 7], ...(a >= 3 ? [['oilwell', 2, 10], ['coalplant', n('nuclear') + n('fusion') + n('solar') ? 0 : 1, 10], ['factory', 1, 12], ['airbase', 1, 16]] : []), ['range', 1, 14], ['lab', 1, 14], ['market', 1, 18], ['stable', 1, 18], ['oilwell', 2 + (a > 4 ? 2 : 0), 14], ['coalplant', 1, 14], ['factory', 1, 18], ['umine', 1 + (a > 5 ? 2 : 0), 16], ['airbase', 1, 20], ['siege', 1, 22], ['tower', 1 + Math.min(5, a), 20], ['castle', a > 1 ? 1 : 0, 24], ['nuclear', 1, 24], ['vfarm', a > 5 ? 5 : 3, 20], ['datacenter', a > 5 ? 3 : 2, 20], ['sam', 2, 24], ['silo', P.auto.supers ? 1 : 0, 24], ['abm', 1, 24], ['fusion', 1, 22], ['shieldgen', 1, 24], ['lasertower', 4, 24], ['empgen', P.auto.supers ? 1 : 0, 24], ['uplink', P.auto.supers ? 1 : 0, 24], ['fabricator', 3, 20], ['horizon', P.auto.supers ? 1 : 0, 24], ['barracks', 2, 30], ['factory', 2 + (a > 5 ? 1 : 0), 30], ['airbase', 2, 32], ['tc', a > 1 ? 2 : 1, 30], ['lab', 2, 34]];
+  if (!n('dock') && vills.length >= (sim.cfg.map === 'islands' ? 10 : 15) && canSpend(c, BUILDINGS.dock.cost, .8) && put(c, 'dock', shore(c), 2)) return;
   for (const [t, k, mv] of W) {
     if (vills.length < Math.min(mv, diff.vills * .8) || n(t) >= k || !sim.buildable(t, P.i)) continue; const D = BUILDINGS[t];
     if (!canSpend(c, D.cost, ['barracks', 'storehouse', 'oilwell', 'coalplant', 'umine', 'lab'].includes(t) ? 0 : .8)) { if ((t === 'factory' || t === 'airbase') && !n(t)) return; continue; } // save up for heavy industry
@@ -112,7 +119,7 @@ function train(c) {
   // heavy weapons first; while saving for them, cheap infantry waits (unless we are weak or under attack)
   const HEAVY = { factory: 3, airbase: 2, siege: 1 }, threatened = P.attacked && sim.tick - P.attacked.t < 200, saved = { ...c.reserve }, order = P.blds.filter(b => b.done >= 1 && b.type !== 'tc').sort((x, y) => (HEAVY[y.type] || 0) - (HEAVY[x.type] || 0));
   for (const b of order) {
-    if (b.q.length >= 2 || b.rep) continue; let opts = Object.keys(UNITS).filter(k => UNITS[k].from === b.type && UNITS[k].age <= P.age && !(UNITS[k].last < P.age) && k !== 'scout'); if (b.type === 'castle' && P.units.some(u => UNITS[u.type].hero)) continue; if (!opts.length) continue;
+    if (b.q.length >= 2 || b.rep) continue; let opts = Object.keys(UNITS).filter(k => UNITS[k].from === b.type && UNITS[k].age <= P.age && !(UNITS[k].last < P.age) && k !== 'scout' && !UNITS[k].fisher); if (b.type === 'dock') { let n = 0; for (const u of army) if (UNITS[u.type].naval) n++; if (n >= (sim.cfg.map === 'islands' ? 12 : 5) || army.length < 8) continue; } if (b.type === 'castle' && P.units.some(u => UNITS[u.type].hero)) continue; if (!opts.length) continue;
     const newest = Math.max(...opts.map(k => UNITS[k].age)); opts = opts.filter(k => UNITS[k].age >= newest - 1);
     const w = opts.map(k => { const d = UNITS[k]; let s = Math.pow(2.3, d.age - P.age) * (d.pop > 8 ? .35 : 1); if (d.tg === 'a') s *= air > 6 ? 2 : .12; if (d.cls === 'siege') { let n = 0; for (const u of army) if (UNITS[u.type].cls === 'siege') n++; if (n > army.length * .22 + 1) s = 0; } if (d.nuke) { let n = 0; for (const u of army) if (UNITS[u.type].nuke) n++; if (n > 2) s = 0; } return s; });
     let r = sim.rnd() * w.reduce((x, y) => x + y, 0), i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; if (!(w[i] > 0)) continue; const cost = UNITS[opts[i]].cost;
@@ -122,7 +129,7 @@ function train(c) {
 function defend(c) {
   const { sim, P, B, army, vills } = c, A = P.attacked; if (!A || sim.tick - A.t > 60) { if (B.def && sim.tick - A.t > 160) { B.def = 0; } return; }
   if (Math.hypot(A.x - c.home.x, A.z - c.home.z) > 42 || !A.b) return; if (B.def && sim.tick - B.def < 40) return; B.def = sim.tick;
-  const ids = army.filter(u => (u.o.t === 'idle' || (u.wave && Math.hypot(u.x - A.x, u.z - A.z) < 45)) && !u.tgt).map(u => u.id); if (ids.length) sim.cmd(P.i, { c: 'amove', ids, x: A.x, z: A.z });
+  const ids = army.filter(u => !UNITS[u.type].naval && (u.o.t === 'idle' || (u.wave && Math.hypot(u.x - A.x, u.z - A.z) < 45)) && !u.tgt).map(u => u.id); if (ids.length) sim.cmd(P.i, { c: 'amove', ids, x: A.x, z: A.z });
 }
 function attack(c) {
   const { sim, P, B, army, diff } = c; const now = sim.tick / 10 * (sim.cfg.pace || 1); if (sim.tick / 10 < sim.cfg.peace * 60) return;
@@ -130,8 +137,8 @@ function attack(c) {
   const waveArmy = army.filter(u => u.wave), home = army.filter(u => !u.wave);
   // keep the current wave moving
   if (waveArmy.length) {
-    const idle = waveArmy.filter(u => u.o.t === 'idle' && !u.tgt); if (idle.length) { const t = target(c, idle[0]); if (t) sim.cmd(P.i, { c: 'amove', ids: idle.map(u => u.id), x: t.x, z: t.z }); }
-    if (waveArmy.length < (B.waveN || 6) * .25 && P.units.length) { for (const u of waveArmy) u.wave = 0; sim.cmd(P.i, { c: 'move', ids: waveArmy.map(u => u.id), x: c.home.x + 6, z: c.home.z + 6 }); }
+    const idle = waveArmy.filter(u => u.o.t === 'idle' && !u.tgt && !(UNITS[u.type].naval && u.nt > sim.tick)); for (const u of idle) if (UNITS[u.type].naval) u.nt = sim.tick + 250; if (idle.length) { const t = target(c, idle[0]); if (t) sim.cmd(P.i, { c: 'amove', ids: idle.map(u => u.id), x: t.x, z: t.z }); }
+    if (waveArmy.length < (B.waveN || 6) * .25 && P.units.length) { for (const u of waveArmy) u.wave = 0; sim.cmd(P.i, { c: 'move', run: 1, ids: waveArmy.map(u => u.id), x: c.home.x + 6, z: c.home.z + 6 }); }
   }
   B.next = B.next || (P.human ? 0 : diff.aggro); if (now < B.next) return; let v = 0; for (const u of home) v += val(u); let ev = 1e9; for (const f of foes) { let s = 0; for (const u of f.units) if (!UNITS[u.type].worker) s += val(u); if (s < ev) ev = s; }
   const enough = home.length >= diff.wave * (P.age > 4 ? .8 : 1) && v > ev * .75 || home.length > diff.wave * 2.4 || P.pop > sim.cfg.popCap * .9; if (!enough) return;

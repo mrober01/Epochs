@@ -18,12 +18,14 @@ function vnoise(x, y, s) {
 export function fbm(x, y, s, oct = 4) { let a = .5, f = 1, r = 0, t = 0; for (let i = 0; i < oct; i++) { r += a * vnoise(x * f, y * f, s + i * 17); t += a; a *= .5; f *= 2; } return r / t; }
 
 export const MAP_TYPES = {
+  arena: { n: 'Arena', d: 'A flat field for battles', hide: 1 },
   plains: { n: 'Plains', d: 'Open land, few obstacles' },
   lakes: { n: 'Lakes', d: 'Water splits the land' },
   highlands: { n: 'Highlands', d: 'Mountains and passes' },
   river: { n: 'Great River', d: 'A river with fords' },
   forest: { n: 'Deep Forest', d: 'Trees everywhere' },
   crater: { n: 'Crater', d: 'Rich, contested centre' },
+  islands: { n: 'Archipelago', d: 'Islands joined by land bridges; navies rule' },
 };
 export const BIOMES = {
   temperate: 'Temperate', autumn: 'Autumn', desert: 'Desert', arctic: 'Arctic', mars: 'Mars',
@@ -33,14 +35,15 @@ export const BIOMES = {
 export function generateMap(cfg) {
   const N = cfg.size, S = N + 1, seed = cfg.seed, rnd = makeRng(seed * 7 + 11), type = cfg.map;
   const h = new Float32Array(S * S), P = cfg.players.length, c = N / 2;
-  const starts = [], a0 = rnd() * 6.283, R = N * (P === 2 ? .33 : .345);
+  const starts = [], a0 = rnd() * 6.283, R = N * (type === 'arena' ? .2 : P === 2 ? .33 : .345);
   for (let i = 0; i < P; i++) { const a = a0 + i / P * 6.2832; starts.push({ x: Math.round(c + Math.cos(a) * R), z: Math.round(c + Math.sin(a) * R) }); }
   const ra = rnd() * 6.283, rc = Math.cos(ra), rs = Math.sin(ra);
   for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
     const n = fbm(x / 26, z / 26, seed, 4), m = fbm(x / 17 + 90, z / 17, seed + 5, 4), det = fbm(x / 7, z / 7, seed + 9, 2) - .5;
     let y = 1.1 + (n - .5) * 2.6 + det * .5;
     const d = Math.hypot(x - c, z - c) / c;
-    if (type === 'lakes') { const l = fbm(x / 19 + 7, z / 19, seed + 31, 3); if (l < .43) y -= (.43 - l) * 22; }
+    if (type === 'islands') { const l = fbm(x / 24 + 7, z / 24, seed + 31, 3); y = y * .5 + .75; if (l < .52) y -= (.52 - l) * 26; }
+    else if (type === 'lakes') { const l = fbm(x / 19 + 7, z / 19, seed + 31, 3); if (l < .43) y -= (.43 - l) * 22; }
     else if (type !== 'river' && type !== 'crater') { const l = fbm(x / 20 + 7, z / 20, seed + 31, 3); if (l < .3) y -= (.3 - l) * 22; }
     const mt = type === 'highlands' ? .56 : .67; if (m > mt) y += Math.pow((m - mt) * 9, 1.4) * 3.2;
     if (type === 'river') {
@@ -51,6 +54,7 @@ export function generateMap(cfg) {
     if (type === 'crater') { const e = Math.abs(d - .3); const ang = Math.atan2(z - c, x - c); const gap = Math.sin(ang * 4 + seed) > .1; if (e < .06 && !gap) y += (1 - e / .06) * 4.5; if (d < .27) y = y * .4 + .4; }
     // flatten starting areas
     for (const s of starts) { const q = Math.hypot(x - s.x, z - s.z); if (q < 19) { const t = Math.min(1, Math.max(0, (19 - q) / 7)); y += (1.1 + det * .25 - y) * t; } }
+    if (type === 'arena') { y = 1.1 + det * .25; if (d > .7) y += (d - .7) * 9; }
     // coast: whole map is an island, so edges always look good
     const ed = Math.min(x, z, N - x, N - z) + (fbm(x / 9, z / 9, seed + 77, 2) - .5) * 5; if (ed < 7) y = y * Math.max(0, ed / 7) - (1 - Math.max(0, ed) / 7) * 2.6;
     h[z * S + x] = y;
@@ -101,16 +105,23 @@ export function generateMap(cfg) {
   scatter(8, (x, z) => cluster('gold', x, z, 6)); scatter(6, (x, z) => cluster('stone', x, z, 5)); scatter(7, (x, z) => cluster('berry', x, z, 6));
   scatter(8, (x, z) => putDep('oil', x, z)); scatter(6, (x, z) => putDep('uran', x, z));
   if (type === 'crater') { for (let i = 0; i < 6; i++) { const a = i * 1.047, r = N * .07; cluster('gold', c + Math.cos(a) * r, c + Math.sin(a) * r, 8); putDep(i % 2 ? 'oil' : 'uran', Math.round(c + Math.cos(a + .5) * r * 1.3), Math.round(c + Math.sin(a + .5) * r * 1.3)); } }
-  const dens = { plains: .66, lakes: .61, highlands: .62, river: .62, forest: .5, crater: .64 }[type] + (cfg.biome === 'desert' || cfg.biome === 'mars' ? .06 : 0);
+  const dens = { plains: .66, lakes: .61, islands: .6, arena: .56, highlands: .62, river: .62, forest: .5, crater: .64 }[type] + (cfg.biome === 'desert' || cfg.biome === 'mars' ? .06 : 0);
   for (let z = 3; z < N - 3; z++) for (let x = 3; x < N - 3; x++) {
     const f = fbm(x / 11 + 40, z / 11, seed + 60, 3); if (f < dens - .05 || !reach[z * N + x]) continue;
     let near = false; for (const s of starts) if (Math.hypot(s.x - x, s.z - z) < 13) near = true; if (near) continue;
     if (rnd() < Math.min(.62, (f - dens + .06) * 7)) put('tree', x, z);
   }
   // Forests may wall a start in: cut a 3-wide trail through trees along a BFS path when that happens.
-  const treeAt = new Map(); res.forEach(r => { if (!RESOURCE_NODES[r.type].dep) treeAt.set((r.z | 0) * N + (r.x | 0), r); });
+  const treeAt = new Map(); res.forEach(r => { if (!RESOURCE_NODES[r.type].dep) treeAt.set((r.z | 0) * N + (r.x | 0), r); else for (const j of [0, -1, -N, -N - 1]) treeAt.set(r.z * N + r.x + j, r); });
   const bfs = (from, blockTrees) => { const par = new Int32Array(N * N).fill(-2), q = [from]; par[from] = -1; for (let k = 0; k < q.length; k++) { const i = q[k], x = i % N; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < N * N && par[j] === -2 && !pass[j] && !(blockTrees && treeAt.has(j))) { par[j] = i; q.push(j); } } return par; };
   const o = starts[0].z * N + starts[0].x;
-  for (let i = 1; i < P; i++) { const g = starts[i].z * N + starts[i].x; if (bfs(o, true)[g] !== -2) continue; const par = bfs(o, false); for (let c = g; c >= 0; c = par[c]) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const j = c + dz * N + dx, t = treeAt.get(j); if (t && t.type === 'tree') { t.cut = 1; treeAt.delete(j); } } }
-  return { N, h, pass, starts, res: res.filter(r => !r.cut) };
+  for (let i = 1; i < P; i++) { const g = starts[i].z * N + starts[i].x; if (bfs(o, true)[g] !== -2) continue; const par = bfs(o, false); for (let c = g; c >= 0; c = par[c]) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const j = c + dz * N + dx, t = treeAt.get(j); if (t && (t.type === 'tree' || (dx === 0 && dz === 0))) { t.cut = 1; for (const [q, r] of treeAt) if (r === t) treeAt.delete(q); } } }
+  // Wildlife, added last so older seeds keep their maps: fish in open water, deer herds on land
+  const sea = (x, z) => x > 0 && z > 0 && x < N - 1 && z < N - 1 && pass[z * N + x] === 1 && h[z * S + x] < -.55 && h[(z + 1) * S + x + 1] < -.55; const life = res.filter(r => !r.cut);
+  const fishAt = (x, z) => { if (sea(x, z) && !used[z * N + x]) { used[z * N + x] = 1; life.push({ type: 'fish', x: x + .5, z: z + .5, n: RESOURCE_NODES.fish.n }); return true; } return false; };
+  for (const s of starts) { const c2 = []; for (let z = 1; z < N - 1; z += 2) for (let x = 1; x < N - 1; x += 2) if (sea(x, z)) c2.push([Math.hypot(x - s.x, z - s.z) + rnd() * 9, x, z]); c2.sort((a, b) => a[0] - b[0]); let k = 0; for (const [, x, z] of c2) { if (k >= 6) break; if (fishAt(x, z)) k++; } }
+  for (let i = 0, t = 0; i < 16 * area && t < 900; t++) if (fishAt(1 + (rnd() * (N - 2)) | 0, 1 + (rnd() * (N - 2)) | 0)) i++;
+  if (cfg.biome !== 'mars') for (let g = 0, t = 0; g < Math.round(5 * area) && t < 300; t++) { const x = 6 + (rnd() * (N - 12)) | 0, z = 6 + (rnd() * (N - 12)) | 0; if (!reach[z * N + x] || !free(x, z) || starts.some(s => Math.hypot(s.x - x, s.z - z) < 14)) continue; g++; for (let i = 0; i < 4; i++) { const a = x + (rnd() * 5 - 2) | 0, b = z + (rnd() * 5 - 2) | 0; if (free(a, b) && !(treeAt.has(b * N + a) && !treeAt.get(b * N + a).cut)) { used[b * N + a] = 1; life.push({ type: 'deer', x: a + .5, z: b + .5, n: RESOURCE_NODES.deer.n }); } } }
+  if (type === 'arena') return { N, h, pass, starts, res: life.filter(r => r.type === 'tree' && Math.hypot(r.x - c, r.z - c) > N * .37) };
+  return { N, h, pass, starts, res: life };
 }

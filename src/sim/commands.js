@@ -1,5 +1,6 @@
 // Every player action (human, autopilot or AI) goes through runCommand. Returns true/false or an error string.
 import { UNITS, BUILDINGS, TECHS, AGES, STRIKES, RES } from './data.js';
+import { arenaCmd, god } from './modes.js';
 import { setOrder } from './units.js';
 import { launch, useAbility } from './combat.js';
 
@@ -8,8 +9,8 @@ function give(u, o, q) { if (q && u.o.t !== 'idle') u.q.push(o); else { u.q = []
 
 export function formation(sim, us, x, z) { // spread units over a grid around the target, slow/ranged at the back
   if (!us.length) return []; if (us.length === 1) return [[us[0], x, z]]; let cx = 0, cz = 0, mr = 0; for (const u of us) { cx += u.x; cz += u.z; mr = Math.max(mr, UNITS[u.type].r); } cx /= us.length; cz /= us.length;
-  const a = Math.atan2(x - cx, z - cz), s = Math.sin(a), c = Math.cos(a), cols = Math.ceil(Math.sqrt(us.length * 1.7)), gap = Math.max(.75, mr * 2.1), w = sim.walker(us[0].p), N = sim.N;
-  return [...us].sort((p, q) => UNITS[p.type].rng - UNITS[q.type].rng).map((u, i) => { const rows = Math.ceil(us.length / cols), k = (i % cols - (cols - 1) / 2) * gap, r = ((rows - 1) / 2 - ((i / cols) | 0)) * gap; let gx = x + c * k + s * r, gz = z - s * k + c * r; if (!UNITS[u.type].fly && (!sim.inMap(gx, gz) || !w((gz | 0) * N + (gx | 0)))) { gx = x; gz = z; } return [u, gx, gz]; });
+  const a = Math.atan2(x - cx, z - cz), s = Math.sin(a), c = Math.cos(a), cols = Math.ceil(Math.sqrt(us.length * 1.7)), gap = Math.max(.75, mr * 2.1), N = sim.N;
+  return [...us].sort((p, q) => UNITS[p.type].rng - UNITS[q.type].rng).map((u, i) => { const rows = Math.ceil(us.length / cols), k = (i % cols - (cols - 1) / 2) * gap, r = ((rows - 1) / 2 - ((i / cols) | 0)) * gap; let gx = x + c * k + s * r, gz = z - s * k + c * r; if (!UNITS[u.type].fly && (!sim.inMap(gx, gz) || !sim.walkerOf(u)((gz | 0) * N + (gx | 0)))) { gx = x; gz = z; } return [u, gx, gz]; });
 }
 export function trainable(sim, p, type) { const d = UNITS[type], P = sim.players[p]; return d.age <= P.age; }
 export function techsFor(sim, p) { const P = sim.players[p]; return Object.keys(TECHS).filter(k => !P.tech[k] && TECHS[k].age <= P.age && !P.blds.some(b => b.q.some(q => q.tech === k))); }
@@ -18,10 +19,10 @@ export function tradeRate(sim, p) { return sim.players[p].tech.banking ? .78 : .
 export function runCommand(sim, p, c) {
   const P = sim.players[p]; if (!P || !P.alive) return false;
   switch (c.c) {
-    case 'move': case 'amove': { const us = mine(sim, p, c.ids); for (const [u, x, z] of formation(sim, us, c.x, c.z)) give(u, { t: c.c, x, z }, c.q); return us.length > 0; }
+    case 'move': case 'amove': { const us = mine(sim, p, c.ids); for (const [u, x, z] of formation(sim, us, c.x, c.z)) { const o = { t: c.c, x, z }; if (c.c === 'move' && !c.q) { if (c.run || (sim.tick - (u.mvT ?? -99) < 30)) o.run = 1; u.mvT = sim.tick; } give(u, o, c.q); } return us.length > 0; }
     case 'patrol': { const us = mine(sim, p, c.ids); for (const [u, x, z] of formation(sim, us, c.x, c.z)) give(u, { t: 'patrol', x, z, bx: u.x, bz: u.z }, c.q); return true; }
     case 'attack': { const t = sim.ents.get(c.id); if (!t || t.k === 'r') return false; for (const u of mine(sim, p, c.ids)) { const d = UNITS[u.type]; if (d.worker && t.k === 'u' && c.auto) continue; if (d.bldOnly && t.k !== 'b') continue; give(u, { t: 'attack', id: c.id }, c.q); } return true; }
-    case 'gather': { const t = sim.ents.get(c.id); if (!t) return false; let first = true; for (const u of mine(sim, p, c.ids)) if (UNITS[u.type].worker) { let id = c.id; if (t.k === 'b' && !first) { const f = sim.nearestFarm(u); if (!f || f.id === c.id) continue; id = f.id; } if (t.k === 'b') sim.ents.get(id).w = u.id; give(u, { t: 'gather', id }, c.q); first = false; } return true; }
+    case 'gather': { const t = sim.ents.get(c.id); if (!t) return false; let first = true; for (const u of mine(sim, p, c.ids)) if (t.type === 'fish' ? UNITS[u.type].fisher : UNITS[u.type].worker) { let id = c.id; if (t.k === 'b' && !first) { const f = sim.nearestFarm(u); if (!f || f.id === c.id) continue; id = f.id; } if (t.k === 'b') sim.ents.get(id).w = u.id; give(u, { t: 'gather', id }, c.q); first = false; } return true; }
     case 'build': { for (const u of mine(sim, p, c.ids)) if (UNITS[u.type].worker) give(u, { t: 'build', id: c.id, prev: c.keep && u.o.t === 'gather' ? { t: 'gather', id: u.o.id, r: u.o.r, x: u.o.x, z: u.o.z } : undefined }, c.q); return true; }
     case 'place': {
       if (!sim.buildable(c.type, p)) return 'Not available yet'; if (!sim.canPlace(c.type, p, c.tx, c.tz)) return 'Cannot build there'; const cost = sim.bldCost(c.type, p); if (!sim.afford(p, cost)) return 'Not enough resources';
@@ -54,6 +55,8 @@ export function runCommand(sim, p, c) {
     case 'auto': P.auto[c.m] = c.v; if (c.m === 'scout' && c.v) for (const u of P.units) if (u.type === 'scout' && u.o.t === 'idle') setOrder(u, { t: 'explore' }); return true;
     case 'weights': Object.assign(P.weights, c.w); return true;
     // sandbox / cheats
+    case 'abuy': case 'aclear': case 'afight': case 'aauto': return arenaCmd(sim, p, c);
+    case 'god': return god(sim, p, c.k, c.x, c.z);
     case 'cheat': if (c.k === 'res') for (const r of RES) P.res[r] += 5000; if (c.k === 'age' && P.age < sim.cfg.maxAge) sim.setAge(P, P.age + 1); if (c.k === 'reveal') { P.reveal = true; } if (c.k === 'instant') sim.cfg.instant = !sim.cfg.instant; if (c.k === 'spawn') sim.addUnit(c.u, p, c.x, c.z); return true;
   }
   return false;

@@ -9,6 +9,7 @@ export const GOALS = [
   { n: 'Have 5 soldiers', h: 'Tap the Barracks and train fighters.', age: 0, rew: { gold: 100 }, f: (s, P) => [u(P, d => !d.worker && d.atk > 5), 5] },
   { n: 'Reach the Castle Age', h: 'Collect the food and wood, then press ⏫.', age: 0, rew: { stone: 250 }, f: (s, P) => [P.age, 1] },
   { n: 'Research a technology', h: 'Build a University, then press 🔬.', age: 1, rew: { food: 150, wood: 150 }, f: (s, P) => [Object.keys(P.tech).length, 1] },
+  { n: 'Catch some fish', h: 'Build a Dock on the shore and train a Fishing Boat.', age: 1, rew: { wood: 200 }, f: (s, P) => [u(P, d => d.fisher), 1] },
   { n: 'Build a Castle', h: 'It needs a lot of stone. It also trains heroes.', age: 2, rew: { food: 200, gold: 200 }, f: (s, P) => [b(P, 'castle'), 1] },
   { n: 'Recruit a hero', h: 'Tap the Castle and train your hero.', age: 5, rew: { gold: 200 }, f: (s, P) => [u(P, d => d.hero), 1] },
   { n: 'Destroy an enemy building', h: 'Select your army with ⚔️ and tap an enemy building.', age: 6, rew: { gold: 300 }, f: (s, P) => [P.st.razed, 1] },

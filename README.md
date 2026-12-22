@@ -15,9 +15,12 @@
 
 A real-time strategy game that runs from mud huts to motherships. Free, no account, no ads.
 
+- **Battle Arena:** no base. Buy an army, press Fight, best of five.
+- **City Builder:** no enemies. Keep people happy and grow a megacity.
+- **God Mode:** control any army and throw meteors.
 - **Quick Battle:** about 20 minutes at 3× pace. Your base builds itself while you pick technology and army.
 - **Classic:** the long game, through eight ages: Dark, Castle, Gunpowder, Industrial, Atomic, Digital, Fusion, Singularity.
-- **43 units, 35 buildings:** knights, trebuchets, muskets, tanks, jets, nuclear bombers, mechs, motherships, and three heroes with special abilities.
+- **51 units, 39 buildings:** knights, trebuchets, muskets, tanks, jets, nuclear bombers, mechs, motherships, and three heroes with special abilities.
 - **Superweapons:** nuclear missiles, EMP, orbital laser, black holes. Reactors melt down if destroyed.
 - **Autopilot:** ten jobs you can hand to the computer, one by one or all together.
 - **Time control:** pause, up to 16× speed, or skip ahead until something happens.
