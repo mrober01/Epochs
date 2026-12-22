@@ -1,0 +1,15 @@
+{
+  "name": "epochs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser RTS from the Dark Age to the Singularity",
+  "scripts": {
+    "test": "node tests/sim.test.mjs",
+    "start": "python3 serve.py",
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}

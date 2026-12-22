@@ -1,0 +1,5 @@
+node_modules/
+*.log
+/shots/
+__pycache__/
+dist/site/

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>EPOCHS: Castle to Cosmos</title>
+<meta name="theme-color" content="#0b1018"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<body><canvas id="gl"></canvas><div id="box"></div><div id="ui"></div>
+<div id="boot"><div class="logo">EPOCHS</div><p id="bootmsg">Loading…</p></div>
+<script>window.addEventListener('error',function(e){var m=document.getElementById('bootmsg');if(m&&document.getElementById('boot'))m.textContent='Could not start: '+(e.message||'a file failed to load')+'. This game needs a browser from 2023 or newer with WebGL 2.';},true);</script>
+<script type="module" src="src/main.js"></script></body></html>

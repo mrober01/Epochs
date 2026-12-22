@@ -1,0 +1,8 @@
+// Checks that on-screen controls never overlap or leave the screen on common phone and desktop sizes. Server must be running.
+import { createRequire } from 'node:module'; import os from 'node:os'; const pp = createRequire(os.homedir() + '/.cache/epochs-test/')('puppeteer-core'); let bad = 0;
+const b = await pp.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] }), p = await b.newPage();
+for (const [w, h] of [[360, 640], [390, 800], [430, 932], [667, 375], [844, 390], [932, 430], [820, 1180], [1440, 810]]) {
+  await p.setViewport({ width: w, height: h, isMobile: w < 1000, hasTouch: w < 1000 }); await p.goto(process.env.URL_ || 'http://localhost:8420/'); await p.waitForFunction('window.game', { timeout: 20000 }); await p.evaluate(`game.settings.quality=0;game.applySettings(true);game.menus.act('preset2');`); await new Promise(r => setTimeout(r, 900));
+  const r = await p.evaluate(() => { const E = ['res', 'spd', 'goal', 'mini', 'side'].map(i => [i, document.getElementById(i)]).filter(e => e[1] && !e[1].classList.contains('hide')).map(([i, e]) => [i, e.getBoundingClientRect()]), o = []; for (const [i, a] of E) { if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) o.push(i + ' off screen'); for (const [j, c] of E) if (i < j && Math.min(a.right, c.right) - Math.max(a.left, c.left) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 2) o.push(i + ' over ' + j); } return o; });
+  console.log(r.length ? '  FAIL' : '  ok  ', `${w}x${h}`, r.join(', ')); bad += r.length;
+} await b.close(); console.log(bad ? 'FAILED' : 'ALL PASS'); process.exit(bad ? 1 : 0);
