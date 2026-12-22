@@ -1,6 +1,8 @@
 // Every player action (human, autopilot or AI) goes through runCommand. Returns true/false or an error string.
 import { UNITS, BUILDINGS, TECHS, AGES, STRIKES, RES } from './data.js';
 import { arenaCmd, god } from './modes.js';
+import { standCmd } from './stand.js';
+import { garrisonCmd, leave } from './garrison.js';
 import { setOrder } from './units.js';
 import { launch, useAbility } from './combat.js';
 
@@ -47,7 +49,7 @@ export function runCommand(sim, p, c) {
     case 'bombnuke': { if (!sim.cfg.nukes) return 'Nukes are disabled in this match'; const u = mine(sim, p, c.ids).find(q => UNITS[q.type].nuke && !(q.nk > 0)); if (!u) return 'No bomb ready'; u.q = []; setOrder(u, { t: 'bombnuke', x: c.x, z: c.z }); return true; }
     case 'ability': { let r = false; for (const u of mine(sim, p, c.ids)) if (UNITS[u.type].hero) r = useAbility(sim, u); return r; }
     case 'rally': { const b = sim.ents.get(c.id); if (!b || b.p !== p) return false; b.rally = { x: c.x, z: c.z, id: c.tid || 0 }; return true; }
-    case 'demolish': { for (const i of c.ids) { const b = sim.ents.get(i); if (!b || b.p !== p) continue; if (b.k === 'b') { sim.pay(p, BUILDINGS[b.type].cost, b.done < 1 ? -.9 : -.4); for (let k = b.q.length - 1; k >= 0; k--) runCommand(sim, p, { c: 'cancel', id: b.id, i: k }); sim.removeBuilding(b); sim.emit('bdie', { x: b.x, z: b.z, s: b.s, k: b.type, p }); } else { b.dead = 1; sim.ents.delete(b.id); sim.emit('udie', { x: b.x, z: b.z, k: b.type, p, dir: b.dir }); } } return true; }
+    case 'demolish': { for (const i of c.ids) { const b = sim.ents.get(i); if (!b || b.p !== p) continue; if (b.k === 'b') { leave(sim, b); sim.pay(p, BUILDINGS[b.type].cost, b.done < 1 ? -.9 : -.4); for (let k = b.q.length - 1; k >= 0; k--) runCommand(sim, p, { c: 'cancel', id: b.id, i: k }); sim.removeBuilding(b); sim.emit('bdie', { x: b.x, z: b.z, s: b.s, k: b.type, p }); } else { b.dead = 1; sim.ents.delete(b.id); sim.emit('udie', { x: b.x, z: b.z, k: b.type, p, dir: b.dir }); } } return true; }
     case 'stop': for (const u of mine(sim, p, c.ids)) { u.q = []; setOrder(u, { t: 'idle' }); u.hx = u.x; u.hz = u.z; } return true;
     case 'explore': for (const u of mine(sim, p, c.ids)) { u.q = []; setOrder(u, { t: 'explore' }); } return true;
     case 'stance': for (const u of mine(sim, p, c.ids)) u.st = c.s; return true;
@@ -56,6 +58,8 @@ export function runCommand(sim, p, c) {
     case 'weights': Object.assign(P.weights, c.w); return true;
     // sandbox / cheats
     case 'abuy': case 'aclear': case 'afight': case 'aauto': return arenaCmd(sim, p, c);
+    case 'garrison': case 'call': case 'leave': return garrisonCmd(sim, p, c);
+    case 'perk': case 'wavenow': return standCmd(sim, p, c);
     case 'god': return god(sim, p, c.k, c.x, c.z);
     case 'cheat': if (c.k === 'res') for (const r of RES) P.res[r] += 5000; if (c.k === 'age' && P.age < sim.cfg.maxAge) sim.setAge(P, P.age + 1); if (c.k === 'reveal') { P.reveal = true; } if (c.k === 'instant') sim.cfg.instant = !sim.cfg.instant; if (c.k === 'spawn') sim.addUnit(c.u, p, c.x, c.z); return true;
   }

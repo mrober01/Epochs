@@ -2,6 +2,7 @@
 // Orders (u.o.t): idle move amove attack gather build patrol explore bombnuke
 import { UNITS, BUILDINGS, RESOURCE_NODES, GATHER, rankOf } from './data.js';
 import { fire, canHit, detonate } from './combat.js';
+import { enter } from './garrison.js';
 const DT = .1, PI2 = 6.28318;
 
 const angTo = (a, b) => { let d = (b - a) % PI2; if (d > 3.14159) d -= PI2; if (d < -3.14159) d += PI2; return d; };
@@ -73,7 +74,7 @@ function gather(sim, u, d) {
     const b = sim.nearestDrop(u); if (!b) { u.work = 0; return; } u.work = 0; const r = goTo(sim, u, d, 'd' + b.id, sim.rect(b), d.fisher ? 1.6 : .8);
     if (r === 1) { sim.players[u.p].res[c.r] += c.n; sim.players[u.p].st.gathered += c.n; c.n = 0; u.back = 0; if (!t || t.dead) { u.back = 0; if (!sim.ents.get(o.id)) o.id = 0; } } else if (r === -1) { c.n = 0; u.back = 0; return done(sim, u); } return;
   }
-  const kind = t.k === 'b' ? 'food' : RESOURCE_NODES[t.type].res, cr = kind === 'fish' ? 'food' : kind; o.r = kind; if (t.type === 'deer') t.hold = sim.tick + 40; if (o.x === undefined) { o.x = t.x; o.z = t.z; }
+  const kind = t.k === 'b' ? 'food' : RESOURCE_NODES[t.type].res, cr = kind === 'fish' ? 'food' : kind; o.r = kind; if (t.type === 'deer' || t.type === 'sheep') t.hold = sim.tick + 40; if (o.x === undefined) { o.x = t.x; o.z = t.z; }
   if (c.r !== cr) { c.r = cr; c.n = 0; }
   const farm = t.k === 'b', g = farm ? goTo(sim, u, d, 'f' + t.id, [t.x + ((u.id % 3) - 1) * .8, t.z + ((u.id >> 1) % 3 - 1) * .8, t.x + ((u.id % 3) - 1) * .8, t.z + ((u.id >> 1) % 3 - 1) * .8], .3) : goTo(sim, u, d, 'g' + t.id, [t.x - .4, t.z - .4, t.x + .4, t.z + .4], .86);
   if (g === -1) { const n = u.fail > 3 ? null : sim.nearestRes(u.x, u.z, kind, 18, t.id); u.fail = (u.fail || 0) + 2; if (n) { o.id = n.id; o.x = n.x; o.z = n.z; u.path = null; u.pk = ''; } else done(sim, u); return; }
@@ -105,6 +106,7 @@ export function updateUnit(sim, u) {
   switch (o.t) {
     case 'gather': gather(sim, u, d); break;
     case 'build': build(sim, u, d); break;
+    case 'garrison': { const b = sim.ents.get(o.id); if (!b || b.dead) { done(sim, u); break; } const r = goTo(sim, u, d, 'i' + b.id, sim.rect(b), .8); if (r === 1 && enter(sim, u, b)) return; if (r) { done(sim, u); if (o.ret) setOrder(u, o.ret); } break; }
     case 'attack': { const e = sim.ents.get(o.id); if (!e || (o.auto && Math.hypot(u.x - o.x, u.z - o.z) > 14) || !engage(sim, u, d, e, true)) { if (u.q.length) done(sim, u); else { setOrder(u, { t: 'idle' }); u.hx = u.x; u.hz = u.z; } } break; }
     case 'move': {
       if (plane) { if (flyPlane(sim, u, d, o.x, o.z) < 6) { done(sim, u); u.hx = o.x; u.hz = o.z; } break; }

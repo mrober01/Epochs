@@ -4,7 +4,7 @@
 
 **📲 Install it as an app (phone):** open the link and tap **Install app** on the title screen (or browser menu → *Add to Home Screen*). It opens full-screen, plays offline and updates itself.
 
-**⬇ Download the game file (offline copy):** [Epochs.html](https://github.com/mrober01/Epochs/releases/latest/download/Epochs.html). One file, under 1 MB. Open it in any modern browser.
+**⬇ Download the game file (offline copy):** [Epochs.html](https://github.com/mrober01/Epochs/releases/latest/download/Epochs.html). One file, about 1 MB. Open it in any modern browser.
 
 <p align="center"><img src="docs/img/phone.jpg" width="720" alt="EPOCHS on a phone held sideways: an Atomic Age army selected, with order buttons below"></p>
 
@@ -12,16 +12,21 @@
 |---|---|
 | ![Soldiers from many ages up close](docs/img/people.jpg) | ![Hero units](docs/img/heroes.jpg) |
 | ![An Atomic Age city](docs/img/city.jpg) | ![A Singularity Age base in the snow](docs/img/future.jpg) |
+| ![Last Stand: holding the town against a boss wave](docs/img/stand.jpg) | ![A lamplit town at night with fireworks](docs/img/night.jpg) |
 
 A real-time strategy game that runs from mud huts to motherships. Free, no account, no ads.
 
 - **Battle Arena:** no base. Buy an army, press Fight, best of five.
+- **Last Stand:** hold your town through 12 waves and their bosses. Pick a bonus after each wave.
 - **City Builder:** no enemies. Keep people happy and grow a megacity.
 - **God Mode:** control any army and throw meteors.
 - **Quick Battle:** about 20 minutes at 3× pace. Your base builds itself while you pick technology and army.
 - **Classic:** the long game, through eight ages: Dark, Castle, Gunpowder, Industrial, Atomic, Digital, Fusion, Singularity.
 - **51 units, 39 buildings:** knights, trebuchets, muskets, tanks, jets, nuclear bombers, mechs, motherships, and three heroes with special abilities.
 - **Superweapons:** nuclear missiles, EMP, orbital laser, black holes. Reactors melt down if destroyed.
+- **Soldiers in towers:** send archers or gunners into towers, castles and Town Centers, and shelter villagers during a raid.
+- **A living world:** warm lamplit nights, windmills, ruins and stone circles, sheep, balloons, butterflies, fireflies and fireworks.
+- **Supply crates:** tap the beam of light and someone fetches the prize.
 - **Autopilot:** ten jobs you can hand to the computer, one by one or all together.
 - **Time control:** pause, up to 16× speed, or skip ahead until something happens.
 - **Your rules:** maps, worlds (even Mars), rivals, teams, pace, time limit, weather, graphics quality, sandbox cheats.

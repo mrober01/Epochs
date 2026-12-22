@@ -1,7 +1,8 @@
 // City mode buildings and the little cars that drive between them.
 import { Kit, M, A } from './kit.js';
+import { leafShell } from './foliage.js';
 const WHITE = '#e8ecf0', STEEL = '#a9b3bd', DARK = '#2a3037', WOOD = '#8a6238';
-const tree = (k, x, z, s = 1, c = '#4d8a32') => { k.cyl(x, 0, z, .05 * s, .6 * s, { c: '#5d4430', n: 6, m: M.wood }); k.part(A.sway, [0, 0, 0], q => { q.ico(x, .85 * s, z, .3 * s, { c, d: 1, m: M.plain }); q.ico(x + .14 * s, 1.08 * s, z, .2 * s, { c: '#66a843', d: 1, m: M.plain }); }); };
+const tree = (k, x, z, s = 1, c = '#4d8a32') => { k.cyl(x, 0, z, .05 * s, .6 * s, { c: '#5d4430', n: 6, m: M.wood }); k.part(A.sway, [0, 0, 0], q => { const B = [[x, .85 * s, z, .3 * s], [x + .14 * s, 1.08 * s, z, .2 * s], [x - .15 * s, .95 * s, z + .1 * s, .18 * s]]; for (const [a, b, d, r] of B) q.ico(a, b, d, r * .78, { c: '#2e5a24', d: 1, m: M.plain }); leafShell(q, B, [c, '#66a843', c], s, 1100, M.plain); }); };
 const bench = (k, x, z, r) => k.at(x, 0, z, r, q => { q.boxc(0, .17, 0, .42, .03, .13, { c: WOOD, m: M.wood }); q.boxc(0, .28, -.07, .42, .1, .025, { c: WOOD, m: M.wood }); for (const s of [-1, 1]) q.boxc(s * .16, .08, 0, .03, .16, .12, { c: DARK }); });
 export const CITY = {
   park(k, t) { k.box(0, .0, 0, 1.9, .07, 1.9, { c: '#5fa545', m: M.plain }); k.box(0, .02, 0, 1.9, .07, .34, { c: t < 2 ? '#c9b48a' : '#b9b6ae', m: M.concrete }); k.box(0, .025, 0, .34, .07, 1.9, { c: t < 2 ? '#c9b48a' : '#b9b6ae', m: M.concrete }); k.cyl(0, .06, 0, .36, .16, { c: '#cfcabd', n: 18, m: M.concrete }); k.cyl(0, .17, 0, .3, .06, { c: '#4aa8d8', n: 18, m: M.glass }); k.cyl(0, .2, 0, .07, .3, { c: '#cfcabd', n: 10 }); k.sph(0, .56, 0, .09, { c: '#bfe8ff', m: M.glass });

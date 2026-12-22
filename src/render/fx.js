@@ -45,7 +45,7 @@ const fireMat = () => new THREE.ShaderMaterial({ transparent: true, uniforms: { 
 
 export class FX {
   constructor(scene, view, q) {
-    this.scene = scene; this.view = view; this.q = q; this.P = new Particles(scene, [500, 1400, 2600, 4200][q]); this.S = new Streaks(scene); this.nukes = []; this.domes = new Map(); this.holes = new Map(); this.debris = []; this.shake = 0; this.flash = 0; this.acc = 0; this.t = 0; this.dens = [.4, .7, 1, 1.3][q];
+    this.scene = scene; this.view = view; this.q = q; this.P = new Particles(scene, [500, 1400, 2600, 4200][q]); this.S = new Streaks(scene); this.nukes = []; this.domes = new Map(); this.holes = new Map(); this.debris = []; this.shells = []; this.shake = 0; this.flash = 0; this.acc = 0; this.t = 0; this.dens = [.4, .7, 1, 1.3][q];
     const mk = f => { const k = new Kit(); f(k); return new Batch(scene, k.build(), { cap: 64 }); };
     this.B = { arrow: mk(k => { k.boxc(0, 0, 0, .025, .025, .6, { c: '#7a5230' }); k.boxc(0, 0, -.27, .1, .015, .12, { c: '#fff' }); }), boulder: mk(k => k.ico(0, 0, 0, .2, { c: '#86837b' })), ball: mk(k => k.sph(0, 0, 0, .11, { c: '#222' })), bomb: mk(k => k.sph(0, 0, 0, .09, { c: '#1a1a1c' })), rocket: mk(k => { k.tubeZ(0, 0, 0, .05, .42, { c: '#eee' }); k.cylc(0, 0, .27, .05, .13, { c: '#d33', rx: 1.57, t: 0 }); k.cylc(0, 0, -.25, .06, .1, { c: '#ffb050', rx: 1.57, m: M.glow, glow: 5 }); }), airbomb: mk(k => { k.sph(0, 0, 0, .12, { c: '#3c4238', sz: 2 }); k.boxc(0, 0, -.25, .2, .03, .12, { c: '#555' }); }), nuke: mk(k => { k.cylc(0, 0, 0, .28, 2.2, { c: '#e8ecef', rx: 1.57, m: M.metal }); k.cylc(0, 0, 1.4, .28, .7, { c: '#c0392b', rx: 1.57, t: 0 }); k.cylc(0, 0, -1.2, .24, .3, { c: '#ffb050', rx: 1.57, m: M.glow, glow: 7 }); for (let i = 0; i < 4; i++) k.boxc(Math.cos(i * 1.57) * .32, Math.sin(i * 1.57) * .32, -.9, .3, .05, .5, { c: '#c0392b', rz: i * 1.57 }); }), torpedo: mk(k => { k.tubeZ(0, 0, -.25, .055, .5, { c: '#3a434c' }); k.sph(0, 0, .25, .055, { c: '#c0392b' }); }), chunk: mk(k => k.ico(0, 0, 0, .16, { c: '#8d8779' })) };
     this.lights = []; if (q > 1) for (let i = 0; i < 2; i++) { const l = new THREE.PointLight('#ffae60', 0, 26, 1.6); scene.add(l); this.lights.push(l); }
@@ -80,8 +80,17 @@ export class FX {
       case 'nuke': this.nuke(e.x, y, e.z, e.r, e.k === 'blackhole'); break;
       case 'launch': if (e.k === 'nuke' && this.visible(e.sx, e.sz)) this.puff(e.sx, .4, e.sz, 40, { jit: .6, sp: 4, up: 1.2, s0: .5, s1: 2, life: 2.8, r: .9, g: .88, b: .85, a: .7, pri: 1 }); break;
       case 'ark': for (let i = 0; i < 4; i++) this.puff(e.x, .4, e.z, 40, { jit: 1.5, sp: 6, up: 2 + i * 5, s0: .8, s1: 3, life: 4, r: 3, g: 2, b: 1.2, add: .7, cool: 1.4, a: .8, pri: 1 }); this.quake(e.x, e.z, 1.2); break;
-      case 'age': break;
+      case 'enter': this.puff(e.x, y + .2, e.z, 3, { sp: .8, up: .4, s0: .15, s1: .5, life: .7, r: .8, g: .74, b: .62, a: .35 }); break;
+      case 'age': { const p = sim.players[e.p], t = p.blds.find(b => b.type === 'tc'); if (t && this.visible(t.x, t.z)) this.fireworks(t.x, t.z, 7); break; }
+      case 'over': for (const p of sim.players) if (p.team === e.team && p.home) this.fireworks(p.home.x, p.home.z, 34); break;
+      case 'sclear': case 'crank': { const h = sim.players[0].home; this.fireworks(h.x, h.z, e.t === 'crank' ? 14 : 6); break; }
     }
+  }
+  fireworks(x, z, n) { for (let i = 0; i < n && this.shells.length < 80; i++) this.shells.push({ x: x + rr(-5, 5), z: z + rr(-5, 5), wait: i * rr(.18, .34), t: 0, up: rr(.85, 1.15), h: rr(5.5, 9), c: [[2.6, .22, .12], [.15, .6, 2.8], [2.5, 1.35, .15], [.2, 2.2, .45], [2, .25, 2.2], [1.7, 1.6, 1.3]][R() * 6 | 0], k: R() * 5 | 0 }); }
+  updateShells(sim, dt) {
+    this.shells = this.shells.filter(s => { if ((s.wait -= dt) > 0) return true; s.t += dt; const q = Math.min(1, s.t / s.up), y0 = Math.max(0, sim.height(s.x, s.z)), y = y0 + s.h * (1 - (1 - q) * (1 - q)); if (q < 1) { this.P.add(s.x + Math.sin(s.t * 20) * .04, y, s.z, { s0: .11, s1: .02, life: .45, r: 3.4, g: 2, b: .8, add: 1, pri: 1 }); return true; }
+      const n = Math.round(54 * Math.max(.6, this.dens)), v = rr(3.2, 4.6); for (let i = 0; i < n; i++) { const e = Math.asin(1 - 2 * (i + .5) / n), a = i * 2.39996, ring = s.k === 1 && i % 3 > 0, Y = ring ? Math.sin(a) * .35 : Math.sin(e), X = ring ? Math.cos(a) : Math.cos(e) * Math.cos(a), Z = ring ? Math.sin(a) : Math.cos(e) * Math.sin(a), c = s.k === 2 && i % 2 ? [2.2, 1.7, .8] : s.c; this.P.add(s.x, y, s.z, { vx: X * v, vy: Y * v + .8, vz: Z * v, s0: .2, s1: .05, life: rr(1.1, 1.9), r: c[0], g: c[1], b: c[2], add: 1, gr: 1.9, drag: 1.5, pop: 1, hard: 1, pri: 1 }); }
+      this.P.add(s.x, y, s.z, { s0: .5, s1: 1, life: .16, r: s.c[0], g: s.c[1], b: s.c[2], add: 1, pop: 1, a: .5 }); this.light(s.x, y, s.z, 22, '#ffd9a0'); this.view.onBang && this.view.onBang(s.x, s.z); return false; });
   }
   quake(x, z, s) { const c = this.view.cam, d = Math.hypot(c.x - x, c.z - z); this.shake = Math.min(1.4, Math.max(this.shake, s * Math.max(0, 1 - d / (40 + c.dist)))); }
   nuke(x, y, z, r, hole) {
@@ -124,7 +133,7 @@ export class FX {
     }
     for (const [i, m] of this.domes) if (!seen.has(i)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.domes.delete(i); }
     for (const l of this.lights) l.intensity *= Math.exp(-dt * (l.intensity > 100 ? 1.6 : 7)); this.shake *= Math.exp(-dt * 3.4); this.flash *= Math.exp(-dt * 2.2); if (this.flash < .01) this.flash = 0;
-    P.update(dt); S.end(dt); for (const k in B) B[k].end();
+    if (this.shells.length) this.updateShells(sim, dt); P.update(dt); S.end(dt); for (const k in B) B[k].end();
   }
 }
 

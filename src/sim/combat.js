@@ -1,6 +1,7 @@
 // Damage, projectiles, superweapon strikes, fallout.
 import { UNITS, BUILDINGS, DMG, AGE_ATK, AGE_DT, AGE_PROJ, STRIKES, ABILITIES, rankOf } from './data.js';
 import { setOrder } from './units.js';
+import { gunners, leave } from './garrison.js';
 const DT = .1;
 const PSPD = { arrow: 13, bullet: 34, boulder: 8, ball: 14, shell: 20, bomb: 8, rocket: 15, airbomb: 5, plasma: 24, beam: 400, rail: 300, torpedo: 5 };
 const ARC = { arrow: .12, boulder: .45, ball: .12, shell: .12, bomb: .4 };
@@ -33,7 +34,7 @@ export function hurt(sim, e, amt, dt, sp, sid) {
 export function kill(sim, e, sp, sid) {
   if (e.dead) return; const P = sim.players[e.p], K = sp !== undefined && sp !== e.p ? sim.players[sp] : null;
   if (e.k === 'b') {
-    sim.removeBuilding(e); P.st.bLost++; if (K) K.st.razed++; sim.emit('bdie', { x: e.x, z: e.z, s: e.s, k: e.type, p: e.p });
+    sim.removeBuilding(e); if (e.gar) leave(sim, e, .35); P.st.bLost++; if (K) K.st.razed++; sim.emit('bdie', { x: e.x, z: e.z, s: e.s, k: e.type, p: e.p });
     if (BUILDINGS[e.type].melt && e.done >= 1) { sim.emit('melt', { x: e.x, z: e.z, p: e.p }); detonate(sim, e.x, e.z, 7, 2200, e.p, 'nuke'); }
   } else { e.dead = 1; sim.ents.delete(e.id); P.st.lost++; if (K) K.st.kills++; const s = sid && sim.ents.get(sid); if (s && s.k === 'u') { const r = rankOf(s.kills++); if (rankOf(s.kills) > r) sim.emit('rank', { x: s.x, z: s.z, p: s.p, k: s.type, r: r + 1 }); } sim.emit('udie', { x: e.x, z: e.z, k: e.type, p: e.p, dir: e.dir }); }
 }
@@ -73,7 +74,7 @@ export function buildingAttack(sim, b, d, pw) {
   if ((sim.tick + b.id) % 4) return; const P = sim.players[b.p], rng = d.rng * sim.M(b.p, 'rng') + (d.ageAtk ? P.age * .4 : 0), tg = d.tg;
   let best = null, bd = 1e9; sim.forNear(b.x, b.z, rng + 3, e => { if (!sim.enemy(b.p, e.p) || !canHit(tg, e)) return; const q = Math.hypot(e.x - b.x, e.z - b.z) - b.s / 2; if (q > rng || (UNITS[e.type].stealth && q > 6)) return; const s = q + (UNITS[e.type].worker ? 3 : 0); if (s < bd) { bd = s; best = e; } });
   if (!best) return; const a = d.ageAtk ? { atk: d.atk * AGE_ATK[P.age], dt: AGE_DT[P.age], proj: AGE_PROJ[P.age] } : d;
-  b.cd = d.cd; b.dir = Math.atan2(best.x - b.x, best.z - b.z); fire(sim, b, best, a);
+  b.cd = d.cd / gunners(b); b.dir = Math.atan2(best.x - b.x, best.z - b.z); fire(sim, b, best, a);
 }
 
 // ---- superweapons

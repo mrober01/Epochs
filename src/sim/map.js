@@ -122,6 +122,9 @@ export function generateMap(cfg) {
   for (const s of starts) { const c2 = []; for (let z = 1; z < N - 1; z += 2) for (let x = 1; x < N - 1; x += 2) if (sea(x, z)) c2.push([Math.hypot(x - s.x, z - s.z) + rnd() * 9, x, z]); c2.sort((a, b) => a[0] - b[0]); let k = 0; for (const [, x, z] of c2) { if (k >= 6) break; if (fishAt(x, z)) k++; } }
   for (let i = 0, t = 0; i < 16 * area && t < 900; t++) if (fishAt(1 + (rnd() * (N - 2)) | 0, 1 + (rnd() * (N - 2)) | 0)) i++;
   if (cfg.biome !== 'mars') for (let g = 0, t = 0; g < Math.round(5 * area) && t < 300; t++) { const x = 6 + (rnd() * (N - 12)) | 0, z = 6 + (rnd() * (N - 12)) | 0; if (!reach[z * N + x] || !free(x, z) || starts.some(s => Math.hypot(s.x - x, s.z - z) < 14)) continue; g++; for (let i = 0; i < 4; i++) { const a = x + (rnd() * 5 - 2) | 0, b = z + (rnd() * 5 - 2) | 0; if (free(a, b) && !(treeAt.has(b * N + a) && !treeAt.get(b * N + a).cut)) { used[b * N + a] = 1; life.push({ type: 'deer', x: a + .5, z: b + .5, n: RESOURCE_NODES.deer.n }); } } }
+  if (cfg.biome !== 'mars') for (const s of starts) for (let g = 0, t = 0; g < 2 && t < 60; t++) { // a flock or two within an easy walk of each town
+    const an = rnd() * 6.283, d = 12 + rnd() * 6, x = (s.x + Math.cos(an) * d) | 0, z = (s.z + Math.sin(an) * d) | 0; if (x < 4 || z < 4 || x > N - 5 || z > N - 5 || !reach[z * N + x] || !free(x, z)) continue; g++;
+    for (let i = 0; i < 4; i++) { const a = x + (rnd() * 4 - 1.5) | 0, b = z + (rnd() * 4 - 1.5) | 0; if (free(a, b) && !(treeAt.has(b * N + a) && !treeAt.get(b * N + a).cut)) { used[b * N + a] = 1; life.push({ type: 'sheep', x: a + .5, z: b + .5, n: RESOURCE_NODES.sheep.n }); } } }
   if (type === 'arena') return { N, h, pass, starts, res: life.filter(r => r.type === 'tree' && Math.hypot(r.x - c, r.z - c) > N * .37) };
   return { N, h, pass, starts, res: life };
 }

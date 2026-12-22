@@ -48,3 +48,20 @@ button, select, input { font: inherit; color: inherit; } button { background: va
 @media (max-width: 700px) and (orientation: portrait) { #side { max-height: calc(100vh - 330px); } }
 @media (max-height: 480px) { #top { right: calc(56px + var(--sr)); } #side { flex-wrap: nowrap; gap: 2px; max-height: none; top: calc(6px + var(--st)); } #side button { width: 38px; height: 37px; min-height: 0; } #ui[data-mode=city] #side [data-act=box] { display: none; } }
 @media (max-width: 380px) { #goal { max-width: calc(100vw - 232px) !important; font-size: 12px; } }
+
+/* Menus: the row must be allowed to shrink (minmax(0,1fr)), or a long panel grows past the screen and nothing scrolls. tests/menus.test.mjs guards this. */
+.modal { grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); } .panel { min-height: 0; } .panel h2, .panel > .btns { flex: none; } .panel h2 button { min-width: 44px; min-height: 44px; }
+.panel .body, .home { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(160,190,230,.45) transparent; } .panel .body { padding-right: 4px; } .panel .body.more, .home.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px),#0003); mask-image: linear-gradient(#000 calc(100% - 44px),#0003); }
+input[type=range] { margin: 0; touch-action: pan-y; } .panel .tabs button { min-height: 42px; } .panel .tabs { flex-wrap: wrap; } .tech button { min-height: 58px; }
+@media (max-height: 480px) { .panel { padding: 8px 12px; } .panel h2 { font-size: 18px; margin-bottom: 4px; } .panel > .btns { margin-top: 6px; } .home { width: min(760px,100%); } .home .modes { grid-template-columns: repeat(3,1fr); } .home p { display: none; } }
+@media (max-width: 480px) { .tw table { font-size: 12px; } .tw td, .tw th { padding: 6px 2px; } .tw th:nth-child(6), .tw td:nth-child(6) { display: none; } }
+
+/* Research: each state is readable at a glance */
+.tech button[disabled], .sw[disabled] { opacity: 1; } .tech .can { border-color: var(--acc); background: linear-gradient(rgba(255,195,90,.2),rgba(255,160,60,.1)); } .tech .poor { opacity: .82; } .tech .lock, .tech .done { opacity: .62 !important; } .tech .busy { border-color: var(--good); } .tech button > span:last-child { flex: 1; min-width: 0; } .panel h3 .n { opacity: .6; } .sw.up { border-color: var(--acc); } .hint { margin: 6px 0; padding: 9px 12px; border-radius: 10px; background: rgba(255,195,90,.12); color: var(--acc); }
+/* Last Stand */
+.mode.wide { grid-column: 1 / -1; min-height: 0; } .bst { color: var(--acc); white-space: nowrap; } .pk { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; } .pk button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 170px; padding: 14px 10px; text-align: center; border-color: var(--acc); animation: pk .35s backwards; } .pk button:nth-child(2) { animation-delay: .08s; } .pk button:nth-child(3) { animation-delay: .16s; } .pk .pi { font-size: 46px; line-height: 1.1; } .pk b { font-size: 16px; color: var(--acc); } .pk small { display: block; margin-top: 3px; font-size: 12.5px; } @keyframes pk { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+@media (max-width: 560px) { .pk { grid-template-columns: 1fr; } .pk button { flex-direction: row; justify-content: flex-start; text-align: left; min-height: 84px; } } @media (max-height: 480px) { .pk button { min-height: 130px; } .pk .pi { font-size: 36px; } }
+/* Messages must not bury the game on small screens */
+@media (max-width: 700px), (max-height: 480px) { #toast div { font-size: 13px; padding: 5px 12px; } #toast .big { font-size: 16px; padding: 7px 16px; } #toast div:nth-last-child(n+3) { display: none; } } @media (max-height: 480px) { #toast { width: min(48vw,400px); } }
+
+.ver { opacity: .6; font-size: 12px; text-align: center; }

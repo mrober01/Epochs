@@ -21,7 +21,9 @@ console.log('orders');
   let at = null; for (let r = 5; r < 12 && !at; r++) if (s.canPlace('house', 0, h.x + r, h.z + 3)) at = r; const b = s.cmd(0, { c: 'place', type: 'house', tx: h.x + at, tz: h.z + 3, ids: [v[3].id] }); const f0 = P.res.food, w0 = P.res.wood; run(s, 400);
   ok(P.res.food > f0, 'food gathered ' + (P.res.food - f0).toFixed(0)); ok(P.res.wood > w0, 'wood gathered ' + (P.res.wood - w0).toFixed(0)); ok(b.done >= 1, 'house built');
   s.cmd(0, { c: 'train', id: P.blds[0].id, u: 'villager', n: 2 }); const n = P.units.length; run(s, 250); ok(P.units.length === n + 2, 'trained villagers');
-  const sv = s.save(), s2 = Sim.load(sv); run(s, 200); run(s2, 200); ok(s2.units.length === s.units.length && Math.abs(s2.players[0].res.food - s.players[0].res.food) < 40, 'save/load round trip, ' + (sv.length / 1024 | 0) + ' KB'); }
+  const sv = s.save(), s2 = Sim.load(sv); ok(s.units.every(u => { const w = s2.ents.get(u.id); return w && w.x === u.x && w.z === u.z && w.hp === u.hp && w.o.t === u.o.t; }) && s.res.every(r => { const w = s2.ents.get(r.id); return w && Math.abs(w.n - r.n) < .01 && (w.g || 0) === (r.g || 0); }), 'a loaded game is exactly the saved one');
+  // paths are not saved, so walkers plan again and a villager may be trained a few ticks sooner or later
+  run(s, 200); run(s2, 200); ok(Math.abs(s2.units.length - s.units.length) < 2 && Math.abs(s2.players[0].res.food - s.players[0].res.food) < 40, 'save/load round trip, ' + (sv.length / 1024 | 0) + ' KB'); }
 
 console.log('strikes');
 { const s = new Sim({ seed: 5, startAge: 4, startRes: 'huge', players: [{ human: true }, { diff: 0 }], peace: 99 }); const e = s.players[1]; s.addBuilding('nuclear', 1, e.home.x + 5, e.home.z - 2, true); s.addBuilding('silo', 0, s.players[0].home.x + 6, s.players[0].home.z, true).stock = 1; const silo = s.players[0].blds.find(b => b.type === 'silo'); const n = e.units.length;

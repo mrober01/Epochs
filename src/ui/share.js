@@ -1,7 +1,7 @@
 // Sharing, installing and "open in a real browser" helpers. Match links carry the settings in the # part of the address.
 import { MAP_TYPES, BIOMES } from '../sim/map.js';
 export const PLAY_URL = 'https://mrober01.github.io/Epochs/';
-const LISTS = { map: Object.keys(MAP_TYPES), biome: Object.keys(BIOMES), res: ['low', 'normal', 'high', 'extreme'], startRes: ['low', 'normal', 'high', 'huge'], victory: ['conquest', 'sandbox'], mode: ['arena', 'city'] };
+const LISTS = { map: Object.keys(MAP_TYPES), biome: Object.keys(BIOMES), res: ['low', 'normal', 'high', 'extreme'], startRes: ['low', 'normal', 'high', 'huge'], victory: ['conquest', 'sandbox'], mode: ['arena', 'city', 'stand'] };
 const RANGE = { size: [64, 200], startAge: [0, 7], maxAge: [0, 7], popCap: [50, 300], peace: [0, 999], seed: [1, 1e9], pace: [1, 5], timeLimit: [0, 120] };
 const FLAGS = ['nukes', 'reveal', 'spectate', 'autoAll', 'helpers', 'puppet'];
 
@@ -17,7 +17,7 @@ export function readLink(base) { // links come from strangers: accept only known
     for (const k in LISTS) if (LISTS[k].includes(o[k])) c[k] = o[k];
     for (const k in RANGE) if (Number.isFinite(o[k])) c[k] = Math.round(Math.min(RANGE[k][1], Math.max(RANGE[k][0], o[k])));
     for (const k of FLAGS) c[k] = o[k] === undefined ? c[k] : !!o[k]; c.maxAge = Math.max(c.maxAge, c.startAge);
-    if (Array.isArray(o.foes) && o.foes.length) c.foes = o.foes.slice(0, 5).map(f => ({ diff: Math.min(3, Math.max(0, f[0] | 0)), team: Math.min(5, Math.max(0, f[1] | 0)) })); if (c.mode === 'city') c.foes = []; if (c.mode === 'arena') { c.map = 'arena'; c.size = 64; c.foes = (c.foes || []).slice(0, 1); if (!c.foes.length) c.foes = [{ diff: 1, team: 1 }]; } else if (c.map === 'arena') c.map = 'plains'; return c;
+    if (Array.isArray(o.foes) && o.foes.length) c.foes = o.foes.slice(0, 5).map(f => ({ diff: Math.min(3, Math.max(0, f[0] | 0)), team: Math.min(5, Math.max(0, f[1] | 0)) })); if (c.mode === 'city') c.foes = []; if (c.mode === 'stand') { c.foes = [{ diff: c.foes?.[0]?.diff ?? 1, team: 1 }]; c.victory = 'sandbox'; } if (c.mode === 'arena') { c.map = 'arena'; c.size = 64; c.foes = (c.foes || []).slice(0, 1); if (!c.foes.length) c.foes = [{ diff: 1, team: 1 }]; } else if (c.map === 'arena') c.map = 'plains'; return c;
   } catch { return null; }
 }
 async function copy(G, url, msg) { let ok = true; try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement('textarea'); t.value = url; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } if (!ok) return void prompt('Copy this link:', url); note(G, msg); }

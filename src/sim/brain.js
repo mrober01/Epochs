@@ -107,7 +107,9 @@ function research(c) {
 }
 function market(c) {
   const { sim, P, B } = c; if (!count(P, 'market', true) || sim.tick - (B.mk || 0) < 50) return; B.mk = sim.tick; const r = P.res, g = ['food', 'wood', 'stone', 'gold'], base = 600 + P.age * 350;
-  if (r.oil > 900 && P.age > 3) g.push('oil'); const hi = [...g].sort((a, b) => r[b] - r[a])[0]; let lo = [...g].sort((a, b) => r[a] - r[b])[0]; if (P.age >= 3 && r.oil < 100) lo = 'oil'; else if (P.age >= 5 && r.uran < 60) lo = 'uran'; if (r[hi] > (hi === 'oil' ? 900 : base) && r[lo] < 400 && hi !== lo) sim.cmd(P.i, { c: 'trade', from: hi, to: lo, n: 200 });
+  const lim = { food: base, gold: base, wood: Math.min(base, 500 + P.age * 200), stone: Math.min(base, 500 + P.age * 200), oil: P.age > 3 ? 900 : 700 }; if (P.age >= 3) g.push('oil');
+  let lo = [...g].sort((a, b) => r[a] - r[b])[0]; if (P.age >= 3 && r.oil < 100) lo = 'oil'; else if (P.age >= 5 && r.uran < 60) lo = 'uran'; const hi = g.filter(k => k !== lo).sort((a, b) => (r[b] - lim[b]) - (r[a] - lim[a]))[0]; // sell what is furthest over its own limit
+  if (r[hi] > lim[hi] && r[lo] < 400) sim.cmd(P.i, { c: 'trade', from: hi, to: lo, n: 200 });
 }
 
 // ---- military
@@ -117,13 +119,14 @@ function train(c) {
   const early = P.age < 2 && !(P.attacked && sim.tick - P.attacked.t < 300); if (early && army.length > 5 + P.diff * 3 + P.age * 6) return;
   let air = 0; for (const Q of sim.players) if (sim.enemy(P.i, Q.i)) for (const u of Q.units) if (UNITS[u.type].fly) air += UNITS[u.type].pop; B.air = air;
   // heavy weapons first; while saving for them, cheap infantry waits (unless we are weak or under attack)
+  if (B.ageAt !== P.age) { B.ageAt = P.age; B.ageT = sim.tick; } const stale = sim.tick - B.ageT > 3000 / (sim.cfg.pace || 1); // stuck in one age for 5 minutes: stop spending every coin on troops, even under attack
   const HEAVY = { factory: 3, airbase: 2, siege: 1 }, threatened = P.attacked && sim.tick - P.attacked.t < 200, saved = { ...c.reserve }, order = P.blds.filter(b => b.done >= 1 && b.type !== 'tc').sort((x, y) => (HEAVY[y.type] || 0) - (HEAVY[x.type] || 0));
   for (const b of order) {
     if (b.q.length >= 2 || b.rep) continue; let opts = Object.keys(UNITS).filter(k => UNITS[k].from === b.type && UNITS[k].age <= P.age && !(UNITS[k].last < P.age) && k !== 'scout' && !UNITS[k].fisher); if (b.type === 'dock') { let n = 0; for (const u of army) if (UNITS[u.type].naval) n++; if (n >= (sim.cfg.map === 'islands' ? 12 : 5) || army.length < 8) continue; } if (b.type === 'castle' && P.units.some(u => UNITS[u.type].hero)) continue; if (!opts.length) continue;
     const newest = Math.max(...opts.map(k => UNITS[k].age)); opts = opts.filter(k => UNITS[k].age >= newest - 1);
     const w = opts.map(k => { const d = UNITS[k]; let s = Math.pow(2.3, d.age - P.age) * (d.pop > 8 ? .35 : 1); if (d.tg === 'a') s *= air > 6 ? 2 : .12; if (d.cls === 'siege') { let n = 0; for (const u of army) if (UNITS[u.type].cls === 'siege') n++; if (n > army.length * .22 + 1) s = 0; } if (d.nuke) { let n = 0; for (const u of army) if (UNITS[u.type].nuke) n++; if (n > 2) s = 0; } return s; });
     let r = sim.rnd() * w.reduce((x, y) => x + y, 0), i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; if (!(w[i] > 0)) continue; const cost = UNITS[opts[i]].cost;
-    if (canSpend(c, cost, threatened ? 0 : army.length < 6 + P.age * 3 ? .4 : 1.05)) sim.cmd(P.i, { c: 'train', id: b.id, u: opts[i], n: 1 }); else if (HEAVY[b.type] > 1 && !b.q.length && !threatened && army.length >= 8) { c.reserve = { ...c.reserve }; for (const k in cost) c.reserve[k] = Math.max(c.reserve[k] || 0, (saved[k] || 0) + cost[k]); }
+    if (canSpend(c, cost, threatened ? (stale && army.length > 9 ? .8 : 0) : army.length < 6 + P.age * 3 ? .4 : 1.05)) sim.cmd(P.i, { c: 'train', id: b.id, u: opts[i], n: 1 }); else if (HEAVY[b.type] > 1 && !b.q.length && !threatened && army.length >= 8) { c.reserve = { ...c.reserve }; for (const k in cost) c.reserve[k] = Math.max(c.reserve[k] || 0, (saved[k] || 0) + cost[k]); }
   }
 }
 function defend(c) {

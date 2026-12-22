@@ -26,7 +26,7 @@ export class Terrain {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=position; vWN=normal;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP; varying vec3 vWN; uniform vec3 uG1,uG2,uDirt,uSand,uRock; uniform sampler2D uUse; uniform float uGrid,uTime,uSnow,uSnowG; ${FOG_GLSL}${HASH_GLSL} float tB,tR; float bx_(float x,float a,float b){ return smoothstep(a-.03,a,x)*smoothstep(b+.03,b,x); }`)
+        varying vec3 vWP; varying vec3 vWN; uniform vec3 uG1,uG2,uDirt,uSand,uRock; uniform sampler2D uUse; uniform float uGrid,uTime,uNight,uSnow,uSnowG; ${FOG_GLSL}${HASH_GLSL} float tB,tR,tL; float bx_(float x,float a,float b){ return smoothstep(a-.03,a,x)*smoothstep(b+.03,b,x); }`)
         .replace('#include <color_fragment>', `
         { vec2 p=vWP.xz; mat2 r1_=mat2(.8,.6,-.6,.8), r2_=mat2(.28,.96,-.96,.28); vec2 pa=r1_*p, pb=r2_*p; float n1=vn(p*.13)*.6+vn(pa*.41)*.4, n2=vn(pb*1.7), n3=vn(pa*5.3)*.6+vn(pb*8.1)*.4, n4=vn(pa*15.+n3*2.)*.5+vn(pb*23.)*.5; float sl=1.-normalize(vWN).y; vec4 us=texture2D(uUse,p/uMap);
           vec3 gr=mix(uG1,uG2,smoothstep(.25,.8,n1+.25*(n2-.5))); gr*=.7+.34*n3+.24*n4; float bl=smoothstep(.62,.8,vn(p*.9+7.))*.35; gr=mix(gr,uG2*1.1,bl);
@@ -41,10 +41,10 @@ export class Terrain {
             vec3 track=uDirt*(.72+.35*n3+.2*n4), cobble=vec3(.36,.34,.31)*(.55+.4*ci)*mix(.5,1.25,ce), tar=vec3(.085,.088,.095)*(.8+.35*n4+.15*n3)+smoothstep(.985,1.,vn(p*31.))*.04; vec3 rc=era<.3?track:era<.6?cobble:tar; rc=mix(rc,vec3(.34,.34,.33),step(.6,era)*bx_(us.b,.42,.5)); c=mix(c,rc,rd*(era<.3?.75:.96)*(1.-wS)); n4=mix(n4,ce,rd*step(.3,era)*step(era,.6)); } }
           c=mix(c,vec3(.035,.03,.028)*(1.+n3),us.g*.92*smoothstep(.0,.5,us.g+n2*.3)); c*=mix(1.,.45,smoothstep(.1,-1.6,vWP.y)); float wet=smoothstep(.32,.06,vWP.y); c*=1.-.35*wet; tR=1.-.55*wet;
           tB=n3*.5+n4*.6*(1.-wS*.5)+peb*wD*.7; if(uGrid>.5){ vec2 f=abs(fract(p-.5)-.5); float l=smoothstep(.03,.0,min(f.x,f.y)); c=mix(c,vec3(1.),l*.16); }
-          diffuseColor.rgb=c; }`)
+          tL=us.r*us.r*(1.-.35*us.b)*(.9+.1*vn(p*.7+uTime*1.3)); diffuseColor.rgb=c; }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=tR;')
         .replace('#include <normal_fragment_maps>', `{ vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition); float hx=dFdx(tB),hy=dFdy(tB); vec3 r1=cross(dy,normal),r2=cross(normal,dx); float det=dot(dx,r1); vec3 gg=sign(det)*(hx*r1+hy*r2)*.03*smoothstep(70.,12.,length(vViewPosition)); normal=normalize(abs(det)*normal-gg+normal*1e-6); }`)
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=applyFow(gl_FragColor.rgb*cloudSh(vWP),fogVis(vWP));');
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb+=(diffuseColor.rgb+.02)*vec3(1.,.52,.18)*tL*uNight*1.5;\n gl_FragColor.rgb=applyFow(gl_FragColor.rgb*cloudSh(vWP),fogVis(vWP));');
     };
     const me = this.mesh = new THREE.Mesh(g, m); me.receiveShadow = true; me.castShadow = false; this.group.add(me);
     // water, with depth sampled from a height texture so shores get foam

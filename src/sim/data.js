@@ -214,7 +214,7 @@ export const RESOURCE_NODES = {
   tree: { res: 'wood', n: 120, name: 'Tree' }, berry: { res: 'food', n: 200, name: 'Berry Bush' },
   gold: { res: 'gold', n: 900, name: 'Gold Vein' }, stone: { res: 'stone', n: 700, name: 'Stone' },
   oil: { res: 'oil', n: 1e9, name: 'Oil Seep', dep: 1 }, uran: { res: 'uran', n: 1e9, name: 'Uranium Deposit', dep: 1 },
-  fish: { res: 'fish', n: 600, name: 'Fish' }, deer: { res: 'food', n: 140, name: 'Deer' },
+  fish: { res: 'fish', n: 600, name: 'Fish' }, deer: { res: 'food', n: 140, name: 'Deer' }, sheep: { res: 'food', n: 100, name: 'Sheep' },
 };
 export const GATHER = { fish: 2.2, food: 1.2, wood: 1.15, stone: .95, gold: 1 };
 

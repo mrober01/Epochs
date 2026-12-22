@@ -6,10 +6,10 @@ import * as THREE from 'three';
 // Surface ids. Keep in sync with the switch in FRAG_DETAIL.
 export const M = { plain: 0, brick: 1, wood: 2, tile: 3, metal: 4, window: 5, glow: 6, concrete: 7, glass: 8, thatch: 9, soil: 10, cloth: 11, leaf: 12, skin: 13, hair: 14, mail: 15, leather: 16, camo: 17, fur: 18 };
 // Animated part ids. Keep in sync with VERT_ANIM.
-export const A = { none: 0, legA: 1, legB: 2, arm: 3, turret: 4, rotor: 5, prop: 6, wheel: 7, treb: 8, dish: 9, flag: 10, ring: 11, recoil: 12, sway: 13, hover: 14, wing: 26,
+export const A = { none: 0, legA: 1, legB: 2, arm: 3, turret: 4, rotor: 5, prop: 6, wheel: 7, treb: 8, dish: 9, flag: 10, ring: 11, recoil: 12, sway: 13, hover: 14, wing: 26, sail: 27,
   // jointed figures. Pivot for these = [upperJointY, lowerJointY, z] (rotation is about X, so x is not needed)
   thighA: 15, shinA: 16, thighB: 17, shinB: 18, torso: 19, armL: 20, foreL: 21, armR: 22, foreR: 23, gun: 24, head: 25 };
-const DUAL = id => id >= 15;
+const DUAL = id => id >= 15 && id < 27;
 
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const cache = {};
@@ -27,6 +27,7 @@ export class Kit { // Kit.low = true builds a light version of any model for dis
       this.col.push(_c.r, _c.g, _c.b); this.mat.push(o.m || 0, o.team || 0, part, o.glow || 0); this.piv.push(pv[0], pv[1], pv[2]);
     } return this;
   }
+  quad(a, b, c, d, o) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...c, ...b, ...a, ...d, ...c], 3)); g.computeVertexNormals(); return this.add(g, 0, 0, 0, 1, 1, 1, o); }
   part(id, piv, f) { const o = this.st; this.st = { ...o, part: id, piv }; f(this); this.st = o; return this; }
   at(x, y, z, ry, f, s = 1) { const o = this.xf, m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry || 0, 0)), new THREE.Vector3(s, s, s)); this.xf = o ? o.clone().multiply(m) : m; f(this); this.xf = o; return this; }
   // y = BOTTOM of the shape for box/cyl/cone/gable/pyr
@@ -95,6 +96,7 @@ void animate(inout vec3 p, inout vec3 n){
   #endif
   vSeed=seed; int k=int(aM.z+.5);
   if(k==26){ float t=uTime*6.+seed*40., g=smoothstep(-.3,.5,sin(uTime*.7+seed*25.)); float f=sin(t)*.6*g+.12, w=abs(p.x); p.y+=w*f+w*w*sin(t-1.)*g*.7; p.x*=1.-.25*abs(f); n=normalize(n+vec3(-sign(p.x)*f,0.,0.)); return; }
+  if(k==27){ mat3 Q=rZ(uTime*.6+seed*6.); p=Q*(p-aPv)+aPv; n=Q*n; return; }
   if(k>=15){
     float up=aPv.x, lo=aPv.y, z=aPv.z, s=sin(a.x), c=cos(a.x), mv=a.y; if(k==17||k==18){ s=-s; c=-c; } mat3 Q; vec3 h=vec3(0.,up,z), kn=vec3(0.,lo,z);
     if(k<=18){ if(k==16||k==18){ Q=rX(max(0.,-c)*1.05*mv+.1*mv); p=Q*(p-kn)+kn; n=Q*n; } Q=rX(s*.62*mv); p=Q*(p-h)+h; n=Q*n; p.y+=abs(s)*.012*mv; return; }
@@ -137,7 +139,7 @@ const FRAG_DETAIL = `
     c=mix(c,min(c*1.28,vec3(.92)),fr*(1.-w)); c*=1.+.25*side*bx(f.x,.14,.86,pw.x)*bx(f.y,.17,.21,pw.y);
     vec3 gl=mix(vec3(.04,.075,.11),vec3(.22,.35,.46),f.y); float sky=vn(vWP.xz*.35+vWP.y*.5+cameraPosition.xz*.05); gl=mix(gl,vec3(.5,.66,.78),.45*smoothstep(.45,.8,sky)); float cu=step(.55,id2)*max(smoothstep(.8-.42*id,.8-.42*id+.02,f.y),smoothstep(.36,.34,f.x)*step(.8,id2)); gl=mix(gl,mix(vec3(.62,.56,.46),vec3(.5,.55,.6),id),cu*.75); gl*=1.-.45*smoothstep(.7,.8,f.y); float mu=max(bx(f.x,.49,.51,pw.x),bx(f.y,.55,.57,pw.y)*step(.4,id2)); gl=mix(gl,c,mu*.8); c=mix(c,gl,w); dRough=mix(.85,.12+cu*.5,w); dMetal=w*.4*(1.-cu); dEmis=w*step(.38,id)*mix(vec3(1.,.62,.25),vec3(.75,.88,1.),step(.8,id))*uNight*1.5; dBump=1.-w; }
   else if(m==6){ float fl=.85+.15*sin(uTime*3.+vSeed*30.+vOP.y*2.); vec3 g=mix(diffuseColor.rgb,vB.rgb,vM.y); dEmis=g*vM.w*fl; c=g*.4; dRough=.4; }
-  else if(m==8){ dRough=.08; dMetal=.65; c*=.8; dEmis=diffuseColor.rgb*uNight*.35; }
+  else if(m==8){ dRough=.08; dMetal=.65; c*=.8; dEmis=diffuseColor.rgb*uNight*(diffuseColor.r>diffuseColor.b*2.?1.5:.35); }
   else if(m==10){ float r=.5+.5*sin(vOP.x*13.); c*=.5+.6*r*(.7+ns*.5); dBump=r; }
   else if(m==11){ float fo=vn(vec2(uv.x*15.,uv.y*4.5)); float wv=.5+.25*sin(uv.x*760.)+.25*sin(uv.y*760.); wv=mix(wv,.5,smoothstep(.8,2.4,760.*max(fwidth(uv.x),fwidth(uv.y)))); c*=.72+.24*ns+.26*fo; c*=mix(1.,.93+.13*wv,smoothstep(9.,3.,length(vWP-cameraPosition))); dBump=fo*.8; dRough=.95; }
   else if(m==12){ float s=vn(uv*9.+vSeed*20.)*.55+vn(vOP.xz*21.+vOP.y*13.)*.45; if(vM.z>12.5&&vM.z<13.5&&uH>1.){ vec3 V=normalize(cameraPosition-vWP); if(abs(dot(V,normalize(vWN2)))<.34&&vn(vOP.xy*13.+vOP.z*11.)<.52) discard; } c*=.55+s*.85; c=mix(c,c*vec3(1.25,1.12,.6),fract(vSeed*7.)*.35); c*=.62+.5*smoothstep(0.,1.,vOP.y/max(uH,1.)); dBump=s;  if(vM.z>12.5&&vM.z<13.5&&vB.r+vB.g+vB.b<2.95) c=vB.rgb*dot(c,vec3(.34))*2.6; }
@@ -150,7 +152,8 @@ const FRAG_DETAIL = `
   else c*=.93+.12*ns;
   if(vM.x<5.5||vM.x>6.5){ dEmis+=diffuseColor.rgb*vM.w*(m==0?1.:0.); }
   float sn=uSnow*smoothstep(.35,.75,vON.y)*(m==6||m==8?0.:1.); c=mix(c,vec3(.9,.94,1.),sn*.85);
-  if(uBld>.5){ c*=.72+.28*smoothstep(-.1,.8,vOP.y); float pr=vB.w; if(pr<1.){ float yy=vOP.y+.08*vn(vOP.xz*6.); if(yy>pr*uH+.12) discard; float ed=smoothstep(.22,0.,pr*uH+.12-yy); dEmis+=ed*mix(vec3(1.,.55,.15),vB.rgb,.4)*.9; } }
+  if(uBld>.5){ dEmis+=c*vec3(1.,.5,.17)*uNight*.5*exp(-max(vOP.y,0.)*1.1); c*=.72+.28*smoothstep(-.1,.8,vOP.y); float pr=vB.w; if(pr<1.){ float yy=vOP.y+.08*vn(vOP.xz*6.); if(yy>pr*uH+.12) discard; float ed=smoothstep(.22,0.,pr*uH+.12-yy); dEmis+=ed*mix(vec3(1.,.55,.15),vB.rgb,.4)*.9; } }
+  else if(vB.w<-.5){ float ash=vn(vOP.xz*7.+vOP.y*5.); c=c*.1+vec3(.05,.045,.04)*(.5+ash); dEmis*=0.; dEmis+=vec3(1.6,.4,.06)*smoothstep(.62,.8,ash)*(-vB.w-1.); dRough=.95; dMetal=.2; } // burnt-out wreck, embers fade
   else { dEmis+=vec3(1.,.25,.1)*fract(max(0.,vB.w))*.55; }
   diffuseColor.rgb=c;
 }`;
