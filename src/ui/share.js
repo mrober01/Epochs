@@ -23,6 +23,7 @@ export function readLink(base) { // links come from strangers: accept only known
 }
 async function copy(G, url, msg) { let ok = true; try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement('textarea'); t.value = url; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } if (!ok) return void prompt('Copy this link:', url); note(G, msg); }
 function note(G, m) { if (G.playing) return G.ui.toast(m, 'good'); const d = document.createElement('div'); d.className = 'note glass'; d.textContent = m; document.body.append(d); setTimeout(() => d.remove(), 2600); }
+export function shareText(G, text, url = PLAY_URL) { if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ text: text + '\n' + url }).catch(e => { if (e.name !== 'AbortError') copy(G, text + '\n' + url, 'Result copied'); }); else copy(G, text + '\n' + url, 'Result copied. Paste it anywhere'); }
 export function shareGame(G, url = PLAY_URL) {
   const match = url !== PLAY_URL, text = match ? 'Play this exact EPOCHS map: same world, same rivals.' : 'EPOCHS: build from mud huts to motherships. Free, plays right in your browser.';
   if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: 'EPOCHS', text, url }).catch(e => { if (e.name !== 'AbortError') copy(G, url, 'Link copied'); }); else copy(G, url, 'Link copied. Paste it to a friend');

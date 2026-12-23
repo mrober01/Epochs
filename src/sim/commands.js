@@ -2,6 +2,7 @@
 import { UNITS, BUILDINGS, TECHS, AGES, STRIKES, RES } from './data.js';
 import { arenaCmd, god } from './modes.js';
 import { standCmd } from './stand.js';
+import { adviceCmd } from './advise.js';
 import { garrisonCmd, leave } from './garrison.js';
 import { setOrder } from './units.js';
 import { launch, useAbility } from './combat.js';
@@ -60,6 +61,7 @@ export function runCommand(sim, p, c) {
     case 'abuy': case 'aclear': case 'afight': case 'aauto': return arenaCmd(sim, p, c);
     case 'garrison': case 'call': case 'leave': return garrisonCmd(sim, p, c);
     case 'perk': case 'wavenow': return standCmd(sim, p, c);
+    case 'advice': return adviceCmd(sim, p, c);
     case 'god': return god(sim, p, c.k, c.x, c.z);
     case 'cheat': if (c.k === 'res') for (const r of RES) P.res[r] += 5000; if (c.k === 'age' && P.age < sim.cfg.maxAge) sim.setAge(P, P.age + 1); if (c.k === 'reveal') { P.reveal = true; } if (c.k === 'instant') sim.cfg.instant = !sim.cfg.instant; if (c.k === 'spawn') sim.addUnit(c.u, p, c.x, c.z); return true;
   }

@@ -4,6 +4,7 @@
 import { UNITS, BUILDINGS, DIFFS } from './data.js';
 import { arenaUnits, price } from './modes.js';
 import { setOrder } from './units.js';
+import { TWISTS } from './daily.js';
 
 export const WAVES = 12;
 const CALM = 300, FIRST = 450, LIMIT = 1500; // ticks: pause between waves, before the first one, and the longest a wave may hold up the next
@@ -49,8 +50,8 @@ export function modernize(sim, P) {
 }
 
 export function startStand(sim) {
-  const P = sim.players[0]; sim.stand = { wave: 0, phase: 'calm', t: FIRST, total: WAVES, picks: null, pow: { barrage: 1 }, from: [], left: 0, took: [] };
-  raise(sim, P, 'barracks', 6, 13); raise(sim, P, 'tower', 5, 10); raise(sim, P, 'house', 6, 14); raise(sim, P, 'house', 6, 14); army(sim, P, 5); plan(sim);
+  const P = sim.players[0]; sim.stand = { wave: 0, phase: 'calm', t: FIRST, total: WAVES, picks: null, pow: { barrage: 1 }, from: [], left: 0, took: [], done: 0 };
+  raise(sim, P, 'barracks', 6, 13); raise(sim, P, 'tower', 5, 10); raise(sim, P, 'house', 6, 14); raise(sim, P, 'house', 6, 14); army(sim, P, 5); const T = TWISTS[sim.cfg.twist]; for (let i = 0; T && i < (T.towers || 0); i++) raise(sim, P, 'tower', 7, 14); plan(sim);
 }
 function plan(sim) { // choose where the next wave comes from, early enough to warn the player
   const A = sim.stand, w = A.wave + 1, P = sim.players[0], h = P.home, W = sim.walker(1), n = w < 4 ? 1 : w < 8 ? 2 : 3; A.from = []; const tc = P.blds.find(b => b.type === 'tc') || h, s = 2;
@@ -58,13 +59,15 @@ function plan(sim) { // choose where the next wave comes from, early enough to w
     if (sim.pf.find(x, z, [tc.x - s, tc.z - s, tc.x + s, tc.z + s], 3, W, 1e5).ok) A.from.push({ x, z }); }
   if (!A.from.length) A.from.push({ x: sim.starts[1].x, z: sim.starts[1].z });
 }
+const FAST = age => { const v = arenaUnits(age).filter(k => UNITS[k].tg !== 'a' && UNITS[k].pop < 8 && UNITS[k].age >= age - 1).map(k => UNITS[k].spd).sort((a, b) => a - b); return v[v.length * .6 | 0]; }; // the faster part of an age
 function spawnWave(sim) {
   const A = sim.stand; A.wave++; A.phase = 'fight'; A.t = 0; const E = sim.players[1], was = A.last ?? sim.cfg.startAge, age = era(sim); A.last = age; const diff = E.diff ?? 1; E.age = age; for (const k of ['inf', 'cav', 'veh', 'siege', 'air']) E.mul['a_' + k] = E.mul['h_' + k] = 1 + GROW[diff] * (A.wave - 1); // later waves are tougher, not only bigger
-  const boss = A.wave % 4 === 0 || A.wave === WAVES;
-  let pts = BUDGET[age] * (.22 + .1 * A.wave + .034 * A.wave * A.wave) * HARD[diff]; const L = arenaUnits(age).filter(k => { const d = UNITS[k]; return d.tg !== 'a' && d.age >= age - 1 && d.pop < 8 && !d.nuke && (!d.fly || A.wave > 3); }), W = sim.walker(1), step = was < age ? .8 : 1; pts *= step * .82 ** Math.max(0, waveAge(sim, A.wave) - age); // staying behind: old weapons kill slowly, so the crowd is smaller
+  const T = TWISTS[sim.cfg.twist] || {}, boss = T.boss || A.wave % 4 === 0 || A.wave === WAVES;
+  let pts = BUDGET[age] * (.22 + .1 * A.wave + .034 * A.wave * A.wave) * HARD[diff] * (T.size || 1); const L = arenaUnits(age).filter(k => { const d = UNITS[k]; if (T.fast && d.spd < FAST(age)) return false; return d.tg !== 'a' && d.age >= age - 1 && d.pop < 8 && !d.nuke && (!d.fly || A.wave > 3); }), W = sim.walker(1), step = was < age ? .8 : 1; pts *= step * .82 ** Math.max(0, waveAge(sim, A.wave) - age); // staying behind: old weapons kill slowly, so the crowd is smaller
   const put = (k, F, i) => { const d = UNITS[k]; for (let j = 0; j < 40; j++) { const a = (i + j) * 2.4, r = Math.sqrt(i + j) * Math.max(.7, d.r * 1.3), x = F.x + Math.cos(a) * r, z = F.z + Math.sin(a) * r; if (!sim.inMap(x, z) || (!d.fly && !W((z | 0) * sim.N + (x | 0)))) continue; const u = sim.addUnit(k, 1, x, z); u.hx = u.x; u.hz = u.z; return u; } };
-  let i = 0; for (const F of A.from) { let p = pts / A.from.length; for (let g = 0; g < 40 && p > 0; g++) { const ok = L.filter(k => price(k) <= Math.max(p, 60) && price(k) * 45 > pts); if (!ok.length) break; const k = ok[(sim.rnd() * ok.length) | 0]; if (!put(k, F, i++)) break; p -= price(k); if (i > 110) break; } }
-  if (boss) { const u = put(BOSS[age], A.from[0], 0); if (u) { u.big = BOSS_HP[age] * HARD[diff] * (A.wave > WAVES ? 1 + (A.wave - WAVES) * .15 : 1); u.boss = 1; u.hp = u.mhp = Math.round(u.mhp * u.big); } }
+  const top = Math.min(pts, Math.max(...L.map(price)) * 30); let i = 0, left = pts, sent = []; for (const F of A.from) { let p = pts / A.from.length; for (let g = 0; g < 40 && p > 0; g++) { let ok = L.filter(k => price(k) <= Math.max(p, 60) && price(k) * 45 > pts); if (!ok.length) { ok = L.filter(k => price(k) * 45 > top); if (!ok.length || p < price(ok[0]) * .3) break; } const k = ok[(sim.rnd() * ok.length) | 0]; const u = put(k, F, i++); if (!u) break; if (T.big) { u.big = T.big; u.hp = u.mhp = Math.round(u.mhp * T.big); } if (T.hp) u.hp = u.mhp = Math.round(u.mhp * T.hp); p -= price(k); left -= price(k); sent.push(u); if (i > 110) break; } }
+  if (A.wave > WAVES && sent.length && left > pts * .1) { const f = Math.min(6, pts / Math.max(1, pts - left)); for (const u of sent) u.hp = u.mhp = Math.round(u.mhp * f); } // endless waves: no room for more bodies, so each one gets tougher
+  if (boss) { const u = put(BOSS[age], A.from[0], 0); if (u) { u.big = BOSS_HP[age] * HARD[diff] * (T.boss && A.wave % 4 ? .45 + A.wave * .03 : 1) * (A.wave > WAVES ? 1 + (A.wave - WAVES) * .15 : 1); u.boss = 1; u.hp = u.mhp = Math.round(u.mhp * u.big); } }
   sim.refresh(); march(sim, true); A.left = E.units.length; sim.emit('swave', { n: A.wave, c: A.left, boss, x: A.from[0].x, z: A.from[0].z, from: A.from });
 }
 function march(sim, all) { const h = sim.players[0].home; for (const u of sim.units) if (u.p === 1 && !u.dead && (all || (u.o.t === 'idle' && !u.tgt))) { let b = h, bd = 1e9; if (!all) for (const e of sim.players[0].blds) { if (BUILDINGS[e.type].wall || e.type === 'farm') continue; const q = Math.hypot(e.x - u.x, e.z - u.z); if (q < bd) { bd = q; b = e; } } setOrder(u, { t: 'amove', x: b.x, z: b.z }); } }
@@ -80,8 +83,9 @@ export function updateStand(sim) { // every 5 ticks
   const A = sim.stand, P = sim.players[0]; if (!A || A.phase === 'lost') return;
   if (!P.blds.some(b => b.type === 'tc')) { A.phase = 'lost'; A.picks = null; const won = sim.over; sim.emit('slost', { w: A.wave }); if (!won) sim.win(sim.players[1].team, `Your Town Center fell in wave ${A.wave}`); return; }
   A.t += A.phase === 'calm' ? -5 : 5; if (A.phase === 'calm') { if (A.t <= 0 && !A.picks) spawnWave(sim); return; }
+  if (sim.cfg.twist === 'sky' && A.t % 130 === 0) { const h = P.home, a = sim.rnd() * 6.283, d = 9 + sim.rnd() * 13, x = Math.max(3, Math.min(sim.N - 3, h.x + Math.cos(a) * d)), z = Math.max(3, Math.min(sim.N - 3, h.z + Math.sin(a) * d)); sim.strikes.push({ k: 'barrage', p: -1, x, z, t: 0, dur: 4, sx: x + 25, sz: z + 25, dmg: 30 + 40 * P.age, chk: 1 }); }
   A.left = 0; for (const u of sim.units) if (u.p === 1 && !u.dead) A.left++; if (A.t % 20 === 0) march(sim); if (A.left && A.t < LIMIT) return;
-  const g = 60 + 45 * A.wave + 60 * P.age; P.res.gold += g; P.res.food += g; sim.emit('sclear', { n: A.wave, g }); modernize(sim, P);
+  const g = 60 + 45 * A.wave + 60 * P.age; P.res.gold += g; P.res.food += g; sim.emit('sclear', { n: A.wave, g }); modernize(sim, P); A.done = A.wave;
   A.phase = 'calm'; A.t = CALM; if (A.wave === WAVES) sim.win(P.team, `You held out through all ${WAVES} waves`); offer(sim); plan(sim);
 }
 export { DIFFS };

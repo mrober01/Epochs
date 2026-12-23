@@ -81,3 +81,12 @@ input[type=range] { margin: 0; touch-action: pan-y; } .panel .tabs button { min-
 
 /* Story */
 .stars { font-size: 44px; text-align: center; letter-spacing: 6px; margin: 6px 0; } .home .modes .mode.wide { padding-top: 8px; padding-bottom: 8px; } .sw[disabled] { opacity: .5; } #goal .low { color: var(--bad); }
+
+/* Next best move */
+#adv { position: absolute; left: calc(152px + var(--sl)); bottom: calc(8px + var(--bh, 0px) + var(--ph, 0px) + var(--sb)); display: flex; gap: 4px; max-width: min(420px, calc(100vw - 230px)); animation: in .25s; } #advb { display: flex; align-items: center; gap: 9px; text-align: left; padding: 5px 14px 5px 9px; min-height: 48px; min-width: 0; background: linear-gradient(rgba(38,92,58,.94),rgba(20,58,38,.94)); border: 1.5px solid #7ddc95; box-shadow: 0 4px 16px rgba(0,0,0,.4); } #advb i { font-style: normal; font-size: 24px; } #advb span { min-width: 0; } #advb b { display: block; font-size: 15px; line-height: 1.2; } #advb small { display: block; font-size: 12px; line-height: 1.2; color: #c9ecd2; } #adv > button + button { width: 40px; padding: 0; background: var(--bg); flex: none; }
+@media (max-width: 700px) and (orientation: portrait) { #adv { left: calc(8px + var(--sl)); max-width: calc(100vw - 16px); } }
+@media (max-height: 480px) { #adv { left: calc(126px + var(--sl)); max-width: calc(100vw - 200px); } #advb { min-height: 42px; } #advb b { font-size: 14px; } }
+
+/* Daily Challenge */
+.twist { display: flex; gap: 14px; align-items: center; padding: 10px 14px; border: 1px solid var(--acc); border-radius: 12px; background: rgba(255,195,90,.1); } .twist > span { font-size: 44px; } .twist b { font-size: 19px; color: var(--acc); } .twist p { margin: 2px 0 0; }
+.week { display: grid; grid-template-columns: repeat(7,1fr); gap: 5px; text-align: center; } .week div { background: var(--bg2); border-radius: 9px; padding: 5px 0; } .week .on { outline: 2px solid var(--acc); } .week small, .week span, .week b { display: block; } .week span { font-size: 20px; }

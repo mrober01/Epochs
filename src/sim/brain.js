@@ -36,7 +36,7 @@ function wants(c) { // relative need per gatherable resource
 }
 function tally(c) { const n = { food: 0, wood: 0, stone: 0, gold: 0 }; for (const v of c.vills) if (v.o.t === 'gather') { const k = v.o.r || (v.carry && v.carry.r); if (k in n) n[k]++; } return n; }
 function neediest(c, n) { const s = wants(c); let best = 'food', bv = -1; for (const k in s) { const v = s[k] / (n[k] + .7); if (v > bv) { bv = v; best = k; } } return best; }
-function sendTo(c, v, kind) {
+export function sendTo(c, v, kind) {
   const { sim, P } = c, hx = c.home.x, hz = c.home.z; let t = null;
   if (kind === 'food') { t = sim.nearestRes(hx, hz, 'food', 17); const f = sim.nearestFarm(v); if (!t || (f && sim.dist(v, f) < 14)) t = f || t; if (!t) t = sim.nearestRes(v.x, v.z, 'food', 30); }
   else { let bd = 1e9; for (const b of P.blds) if (b.done >= 1 && BUILDINGS[b.type].drop) { const r = sim.nearestRes(b.x, b.z, kind, 24); if (r) { const d = Math.hypot(r.x - b.x, r.z - b.z) * 2 + Math.hypot(r.x - v.x, r.z - v.z) * .4; if (d < bd) { bd = d; t = r; } } } if (!t) t = sim.nearestRes(hx, hz, kind, 55); }
@@ -62,21 +62,26 @@ function balance(c) {
   if (hi && lo && hv > 1.2 && lv < -1) { let m = Math.min(3, Math.floor(Math.min(hv, -lv))); for (const v of vills) if (m > 0 && v.o.t === 'gather' && v.o.r === hi && !v.back) { if (sendTo(c, v, lo)) m--; else break; } }
 }
 
+export function near4(vills, lack) { // up to 3 villagers from the resource that has the most people
+  const g = {}; for (const v of vills) if (v.o.t === 'gather' && v.o.r && v.o.r !== lack && !(v.carry && v.carry.n > 4)) (g[v.o.r] = g[v.o.r] || []).push(v); const b = Object.values(g).sort((x, y) => y.length - x.length)[0]; return b && b.length > 3 ? b.slice(0, 3) : [];
+}
+
 // ---- construction
-function spot(c, type, cx, cz, rMin, rMax, margin = 1) {
+export function spot(c, type, cx, cz, rMin, rMax, margin = 1) {
   const { sim, P } = c, s = BUILDINGS[type].s, N = sim.N; const a0 = sim.rnd() * 6.28;
   for (let r = rMin; r <= rMax; r += 1.3) { const n = Math.ceil(r * 2.4) + 4; for (let i = 0; i < n; i++) {
     const a = a0 + i / n * 6.283, tx = Math.round(cx + Math.cos(a) * r - s / 2), tz = Math.round(cz + Math.sin(a) * r - s / 2); if (!sim.canPlace(type, P.i, tx, tz)) continue;
     let ok = true; for (let z = tz - margin; ok && z < tz + s + margin; z++) for (let x = tx - margin; x < tx + s + margin; x++) { const e = sim.cell[z * N + x]; if (e) { const q = sim.ents.get(e); if (!(q && q.type === 'tree') || type === 'tc') { ok = false; break; } } } if (ok) return [tx, tz];
   } } return null;
 }
-function put(c, type, at, nb = 2) {
+export function put(c, type, at, nb = 2) {
   if (!at) return false; const { sim, P, vills } = c, cx = at[0] + BUILDINGS[type].s / 2, cz = at[1] + BUILDINGS[type].s / 2;
   const free = vills.filter(v => v.o.t !== 'build').sort((a, b) => (a.x - cx) ** 2 + (a.z - cz) ** 2 - (b.x - cx) ** 2 - (b.z - cz) ** 2).slice(0, nb); if (!free.length) return false;
   const r = sim.cmd(P.i, { c: 'place', type, tx: at[0], tz: at[1], ids: free.map(v => v.id), keep: true }); return !!(r && r.id);
 }
-function deposit(c, kind) { const { sim, P, home } = c; let best = null, bd = 60; for (const d of sim.deps) { if (d.type !== kind || sim.cell[(d.z | 0) * sim.N + (d.x | 0)] !== d.id) continue; const q = Math.hypot(d.x - home.x, d.z - home.z); if (q < bd && sim.canPlace(kind === 'oil' ? 'oilwell' : 'umine', P.i, d.x - 1, d.z - 1)) { let danger = false; for (const b of sim.blds) if (sim.enemy(P.i, b.p) && Math.hypot(b.x - d.x, b.z - d.z) < 14) danger = true; if (!danger) { bd = q; best = d; } } } return best && [best.x - 1, best.z - 1]; }
+export function deposit(c, kind) { const { sim, P, home } = c; let best = null, bd = 60; for (const d of sim.deps) { if (d.type !== kind || sim.cell[(d.z | 0) * sim.N + (d.x | 0)] !== d.id) continue; const q = Math.hypot(d.x - home.x, d.z - home.z); if (q < bd && sim.canPlace(kind === 'oil' ? 'oilwell' : 'umine', P.i, d.x - 1, d.z - 1)) { let danger = false; for (const b of sim.blds) if (sim.enemy(P.i, b.p) && Math.hypot(b.x - d.x, b.z - d.z) < 14) danger = true; if (!danger) { bd = q; best = d; } } } return best && [best.x - 1, best.z - 1]; }
 
+const A_ALL = P => P.auto.train && P.auto.attack; // everything handed over
 function build(c) {
   const { sim, P, B, diff, vills, home, tcs } = c; if (!vills.length) return; const a = P.age, sites = P.blds.filter(b => b.done < 1), n = t => count(P, t);
   for (const s of sites) if (!vills.some(v => v.o.t === 'build' && v.o.id === s.id || v.q.some(q => q.id === s.id))) { const v = vills.filter(v => v.o.t !== 'build').sort((x, y) => (x.x - s.x) ** 2 + (x.z - s.z) ** 2 - (y.x - s.x) ** 2 - (y.z - s.z) ** 2)[0]; if (v) sim.cmd(P.i, { c: 'build', ids: [v.id], id: s.id, keep: true }); }
@@ -86,9 +91,13 @@ function build(c) {
   const pending = sites.filter(b => b.type === 'house').length * HOUSE_POP[a]; if (P.cap + pending < sim.cfg.popCap && P.pop + 5 + a * 3 > P.cap + pending && near('house', 6)) return;
   // economy
   const hour = sim.tick - (B.st || -999); if (hour > 150) { B.st = sim.tick; for (const k of ['wood', 'gold', 'stone']) { if (!ok('storehouse')) break; const g = vills.filter(v => v.o.t === 'gather' && v.o.r === k); if (g.length < 2) continue; const v = g[0], t = sim.ents.get(v.o.id); if (!t || t.k !== 'r') continue; const d = sim.nearestDrop(t.p === undefined ? { ...t, p: P.i } : t); if (d && sim.dist(t, d) > 6 && !sites.some(s => s.type === 'storehouse')) { if (put(c, 'storehouse', spot(c, 'storehouse', t.x, t.z, 1.5, 6, 0), 2)) return; } } }
-  const berries = sim.nearestRes(home.x, home.z, 'food', 16), farmsWanted = Math.min(22, Math.round(vills.length * (berries ? .12 : .38))) * (n('vfarm') > 3 ? .5 : 1);
+  const berries = sim.nearestRes(home.x, home.z, 'food', 16), farmsWanted = sim.city ? (sim.city.need.food < .9 ? Math.min(16, n('farm', 1) + 1) : 0) : Math.min(22, Math.round(vills.length * (berries ? .12 : .38))) * (n('vfarm') > 3 ? .5 : 1);
   if (n('farm') < farmsWanted && (vills.length > 9 || !berries) && P.res.wood > 90 && !sites.some(s => s.type === 'farm')) { const drops = P.blds.filter(b => b.type === 'tc' || (b.type === 'storehouse' && Math.hypot(b.x - home.x, b.z - home.z) < 12)); const d = drops[(sim.rnd() * drops.length) | 0] || home; if (put(c, 'farm', spot(c, 'farm', d.x, d.z, 3.5, 11, 0), 1)) return; }
   if (P.pwUse > P.pwMake * .92 || (P.pwUse && P.pwMake - P.pwUse < 30)) { const t = ['fusion', 'nuclear', 'solar', 'coalplant'].find(t => sim.buildable(t, P.i) && ok(t)); if (t && !sites.some(s => BUILDINGS[s.type].pw > 0) && near(t, 9, 26)) return; }
+  if (sim.city) { // it runs the utilities; the rest is the player's town, but it lends a hand when something has been missing for a while
+    const C = sim.city, full = C.pop > C.cap * .8 * (.15 + C.h * .95), low = Object.entries(C.need).filter(([k, v]) => v < .6 && k !== 'food' && k !== 'power').sort((x, y) => x[1] - y[1])[0]; if (!low && !full) { B.cw = sim.tick; } if (n('market') < 1 && near('market', 7)) return;
+    if (sim.tick - (B.cw || 0) < (A_ALL(P) ? 100 : 900)) return; B.cw = sim.tick; const t = low && (!full || low[1] < .4) ? { fun: a > 2 && C.pop > 450 && ok('stadium') ? 'stadium' : 'park', jobs: n('market') > n('lab') ? 'lab' : 'market', safe: 'tower', clean: a > 4 ? 'solar' : 'park' }[low[0]] : a > 2 && ok('apartments') ? 'apartments' : 'house'; near(t, 5, 34); return;
+  }
   // ordered wish list: [type, how many, minimum villagers]
   const W = [['barracks', 1, 9], ['storehouse', 1, 7], ...(a >= 3 ? [['oilwell', 2, 10], ['coalplant', n('nuclear') + n('fusion') + n('solar') ? 0 : 1, 10], ['factory', 1, 12], ['airbase', 1, 16]] : []), ['range', 1, 14], ['lab', 1, 14], ['market', 1, 18], ['stable', 1, 18], ['oilwell', 2 + (a > 4 ? 2 : 0), 14], ['coalplant', 1, 14], ['factory', 1, 18], ['umine', 1 + (a > 5 ? 2 : 0), 16], ['airbase', 1, 20], ['siege', 1, 22], ['tower', 1 + Math.min(5, a), 20], ['castle', a > 1 ? 1 : 0, 24], ['nuclear', 1, 24], ['vfarm', a > 5 ? 5 : 3, 20], ['datacenter', a > 5 ? 3 : 2, 20], ['sam', 2, 24], ['silo', P.auto.supers ? 1 : 0, 24], ['abm', 1, 24], ['fusion', 1, 22], ['shieldgen', 1, 24], ['lasertower', 4, 24], ['empgen', P.auto.supers ? 1 : 0, 24], ['uplink', P.auto.supers ? 1 : 0, 24], ['fabricator', 3, 20], ['horizon', P.auto.supers ? 1 : 0, 24], ['barracks', 2, 30], ['factory', 2 + (a > 5 ? 1 : 0), 30], ['airbase', 2, 32], ['tc', a > 1 ? 2 : 1, 30], ['lab', 2, 34]];
   if (!n('dock') && vills.length >= (sim.cfg.map === 'islands' ? 10 : 15) && canSpend(c, BUILDINGS.dock.cost, .8) && put(c, 'dock', shore(c), 2)) return;
