@@ -25,7 +25,7 @@ export const MISSIONS = [
       { n: 'Send your scout to the gold ring', h: 'Tap 🧭 Scouts in the bar below, then tap the gold ring (or 🗺️ Send on map).', on: s => set(s, reach(s, 24, .6)), ok: s => near(s.units.filter(u => u.p === 0 && !u.dead), s.story.mark, 5).length },
       { n: 'Beat the raiders', h: 'They hold the family captive. Tap ⚔️ All, then tap the ring.', on: s => { const m = s.story.mark; hold(army(s, 1, { militia: 4 }, m.x + 4, m.z + 2)); s.players[1].st.lost = 0; }, ok: s => !foes(s).length },
       { n: 'Guard the family on the way home', h: 'More raiders are coming. Keep your soldiers near your town.', on: s => { const m = s.story.mark, h = s.players[0].home; army(s, 0, { villager: 4 }, m.x, m.z, { t: 'move', x: h.x + 3, z: h.z + 3 }); set(s, h, 5); go(raid(s, { militia: 5, spearman: 2 }, reach(s, 26, 2.6))); }, ok: s => !foes(s).length },
-      { n: 'Burn down the raider camp', h: 'Your scout found where they come from. Volunteers have joined you: tap ⚔️ All and finish it.', on: s => { const h = s.players[0].home, q = reach(s, 34, 3.8), b = build(s, 1, 'barracks', q.x, q.z); s.story.k = [b ? b.id : 0]; if (b) b.hp = b.mhp = Math.round(b.mhp * .3); army(s, 0, { spearman: 4, archer: 3 }, h.x + 4, h.z + 4); hold(army(s, 1, { militia: 5, archer: 2 }, q.x + 3, q.z + 3)); set(s, b || q, 4); }, ok: s => !s.ents.get(s.story.k[0]) },
+      { n: 'Burn down the raider camp', h: 'Your scout found where they come from. Volunteers have joined you: tap ⚔️ All and finish it.', on: s => { const h = s.players[0].home, q = reach(s, 34, 3.8), b = build(s, 1, 'barracks', q.x, q.z); s.story.k = [b ? b.id : 0]; if (b) b.hp = b.mhp = Math.round(b.mhp * .12); army(s, 0, { spearman: 4, archer: 3 }, h.x + 4, h.z + 4); hold(army(s, 1, { militia: 5, archer: 2 }, q.x + 3, q.z + 3)); set(s, b || q, 4); }, ok: s => !s.ents.get(s.story.k[0]) },
     ] },
   { i: '🏰', n: 'The Siege of Stonewatch', era: 'Castle Age', par: 330, d: 'An army is marching on your castle. Put archers inside and hold the walls.', cfg: { map: 'plains', biome: 'temperate', startAge: 1, seed: 34 },
     start: (s, h) => { const c = build(s, 0, 'castle', h.x + 9, h.z); build(s, 0, 'tower', h.x, h.z + 8); s.story.ids = [c ? c.id : 0]; army(s, 0, { archer: 8, swordsman: 6, knight: 3 }, h.x + 4, h.z + 6); }, lose: s => !tcOk(s) ? 'Your Town Center fell' : !s.ents.get(s.story.ids[0]) && 'The castle fell',
@@ -55,9 +55,20 @@ export const MISSIONS = [
     ] },
 ];
 
-function step(sim, i) { const A = sim.story, M = MISSIONS[A.m]; A.i = i; A.t = sim.tick; if (i < M.steps.length) { M.steps[i].on(sim); sim.emit('sstep', { i, n: M.steps[i].n }); } }
+// The one-minute lesson. Not in the list: it is MISSIONS.coach, started from the title screen. `hand` tells src/ui/coach.js what the pointing hand shows.
+MISSIONS.coach = { i: '👋', n: 'Learn to play', era: 'Castle Age', par: 100, d: 'One minute, five small steps.', cfg: { map: 'plains', biome: 'temperate', startAge: 1, seed: 34, reveal: true },
+  start: (s, h) => { army(s, 0, { swordsman: 6, archer: 4 }, h.x + 6, h.z + 7); }, lose: s => !tcOk(s) && 'Your Town Center fell',
+  steps: [
+    { n: 'Look around', h: 'Put one finger on the grass and drag.', m: 'Hold the right mouse button and drag.', hand: 'look', on: () => {}, ok: s => s.story.did === 'look' },
+    { n: 'Move your soldiers', h: 'Put your finger on a soldier, drag to the gold ring, and let go.', m: 'Drag a soldier to the gold ring, and let go.', hand: 'move', on: s => set(s, reach(s, 17, -.4), 3), ok: s => near(mine(s), s.story.mark, 3.6).length >= 3 },
+    { n: 'Train more soldiers', h: 'Tap your Barracks. Then tap a soldier.', m: 'Click your Barracks. Then click a soldier.', hand: 'train', on: s => { s.story.mark = null; }, ok: s => s.players[0].blds.some(b => b.type === 'barracks' && b.q.some(q => q.u)) },
+    { n: 'Attack!', h: 'Drag your soldiers onto the red camp.', m: 'Drag your soldiers onto the red camp.', hand: 'attack', on: s => { const q = reach(s, 21, .9), b = build(s, 1, 'house', q.x, q.z); s.story.k = [b ? b.id : 0]; if (b) b.hp = b.mhp = Math.round(b.mhp * .12); hold(army(s, 1, { militia: 3 }, q.x + 2, q.z + 2)); set(s, b || q, 3); }, ok: s => !s.ents.get(s.story.k[0]) },
+    { n: 'Not sure what to do?', h: 'Tap the green button. It makes a good move for you.', m: 'Click the green button. It makes a good move for you.', hand: 'green', on: s => { s.story.mark = null; s.story.did = 'ask'; }, ok: s => s.story.did === 'green' },
+  ] };
+
+function step(sim, i) { const A = sim.story, M = MISSIONS[A.m]; A.i = i; A.t = sim.tick; A.did = ''; if (i < M.steps.length) { M.steps[i].on(sim); sim.emit('sstep', { i, n: M.steps[i].n }); } }
 export function startStory(sim) {
-  const m = Math.max(0, Math.min(MISSIONS.length - 1, sim.cfg.story | 0)), P = sim.players[0]; sim.story = { m, i: 0, t: 0, mark: null, n: 0, ids: [], end: 0, had: 0, stars: 0 }; for (const k in sim.players[1].auto) sim.players[1].auto[k] = false;
+  const m = sim.cfg.story === 'coach' ? 'coach' : Math.max(0, Math.min(MISSIONS.length - 1, sim.cfg.story | 0)), P = sim.players[0]; sim.story = { m, i: 0, t: 0, mark: null, n: 0, ids: [], end: 0, had: 0, stars: 0 }; for (const k in sim.players[1].auto) sim.players[1].auto[k] = false;
   build(sim, 0, 'barracks', P.home.x - 8, P.home.z + 3); build(sim, 0, 'house', P.home.x - 3, P.home.z - 8); build(sim, 0, 'house', P.home.x + 2, P.home.z - 8); MISSIONS[m].start(sim, P.home); step(sim, 0);
 }
 export const left = sim => { const A = sim.story, S = MISSIONS[A.m].steps[A.i]; return !S || sim.over ? null : A.end ? Math.max(0, A.end - sim.tick) : S.wait ? Math.max(0, A.t + S.wait * 10 - sim.tick) : null; };
