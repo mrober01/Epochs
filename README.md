@@ -27,6 +27,8 @@ A real-time strategy game that runs from mud huts to motherships. Free, no accou
 - **51 units, 39 buildings:** knights, trebuchets, muskets, tanks, jets, nuclear bombers, mechs, motherships, and three heroes with special abilities.
 - **Superweapons:** nuclear missiles, EMP, orbital laser, black holes. Reactors melt down if destroyed.
 - **Easy to command:** a troop bar finds your scouts, archers or riders in one tap and sends them with the next.
+- **First Battle:** about five minutes, and easy to win.
+- **Lost? Find out why:** one line on what went wrong, and one thing to try next time.
 - **Easy to learn:** a one-minute lesson with a pointing hand, and Simple controls with a few big buttons. Full controls are one switch away.
 - **Drag to send:** pull soldiers to where you want them, or onto an enemy to attack. Changed your mind? Undo.
 - **Never stuck:** a green button suggests a good next move and does it when you tap it.

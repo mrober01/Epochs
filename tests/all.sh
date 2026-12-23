@@ -12,6 +12,7 @@ ai8 node tests/sim.test.mjs ai 8
 sim node tests/sim.test.mjs quick
 daily node tests/daily.test.mjs
 easy node tests/easy.test.mjs
+first node tests/first.test.mjs
 garrison node tests/garrison.test.mjs
 fight node tests/fight.test.mjs
 modes node tests/modes.test.mjs

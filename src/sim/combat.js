@@ -2,6 +2,7 @@
 import { UNITS, BUILDINGS, DMG, AGE_ATK, AGE_DT, AGE_PROJ, STRIKES, ABILITIES, rankOf } from './data.js';
 import { setOrder } from './units.js';
 import { gunners, leave } from './garrison.js';
+import { raided } from './review.js';
 const DT = .1;
 const PSPD = { arrow: 13, bullet: 34, boulder: 8, ball: 14, shell: 20, bomb: 8, rocket: 15, airbomb: 5, plasma: 24, beam: 400, rail: 300, torpedo: 5 };
 const ARC = { arrow: .12, boulder: .45, ball: .12, shell: .12, bomb: .4 };
@@ -27,7 +28,7 @@ export function hurt(sim, e, amt, dt, sp, sid) {
   if (dt !== 'nuke' || amt < 1500) for (const b of P.blds) if (b.shp > 0 && b.done >= 1) { const R = BUILDINGS[b.type].shield; if (R && (b.x - e.x) ** 2 + (b.z - e.z) ** 2 < R * R) { const t = Math.min(b.shp, amt); b.shp -= t; amt -= t; b.sh = sim.tick; if (amt <= 0) return; break; } }
   let dmg = Math.max(amt * .12, amt * (DMG[dt][isB ? 'bld' : d.cls] ?? 1) - (d.arm || 0)); if (isB && e.done < 1) dmg *= 1.5; if (!isB && e.kills > 2) dmg *= 1 - rankOf(e.kills) * .07;
   e.hp -= dmg; e.hit = sim.tick;
-  if (sp !== undefined && sp !== e.p && e.type !== 'scout' && !(e.o && e.o.t === 'explore') && (!P.attacked || sim.tick - P.attacked.t > 20 || (P.attacked.x - e.x) ** 2 + (P.attacked.z - e.z) ** 2 < 400)) { const fresh = !P.attacked || sim.tick - P.attacked.t > 250; P.attacked = { t: sim.tick, x: e.x, z: e.z, by: sp, b: isB || !!d.worker }; if (fresh) sim.emit('alert', { p: e.p, x: e.x, z: e.z }); }
+  if (sp !== undefined && sp !== e.p && e.type !== 'scout' && !(e.o && e.o.t === 'explore') && (!P.attacked || sim.tick - P.attacked.t > 20 || (P.attacked.x - e.x) ** 2 + (P.attacked.z - e.z) ** 2 < 400)) { const fresh = !P.attacked || sim.tick - P.attacked.t > 250; P.attacked = { t: sim.tick, x: e.x, z: e.z, by: sp, b: isB || !!d.worker }; if (P.human && (isB || d.worker || fresh)) raided(sim, P, e, fresh); if (fresh) sim.emit('alert', { p: e.p, x: e.x, z: e.z }); }
   if (e.hp <= 0) return kill(sim, e, sp, sid);
   if (sid && sp !== undefined && sp !== e.p) { const s = sim.ents.get(sid); if (s && !s.dead && s.k !== 'r') react(sim, e, d, s, isB); }
 }

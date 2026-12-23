@@ -112,3 +112,5 @@ input[type=range] { margin: 0; touch-action: pan-y; } .panel .tabs button { min-
 @media (max-width: 700px) and (orientation: portrait) { #toast { left: 8px; transform: none; width: calc(100vw - 84px); } #toast button { font-size: 13px; } }
 @media (max-height: 700px) { #ui.chips #toast > :not(:last-child) { display: none; } }
 #ui:has(#adv.hide) #chips { bottom: calc(10px + var(--bh, 0px) + var(--ph, 0px) + var(--sb)); } /* no green button: sit right above the panel */
+/* After a loss: what went wrong, what to try */
+.why { display: flex; gap: 12px; align-items: center; padding: 11px 14px; margin: 8px 0; border: 1px solid var(--good); border-radius: 12px; background: rgba(110,224,138,.12); } .why > span { font-size: 32px; } .why b { font-size: 16.5px; } .why p { margin: 3px 0 0; } .btns button small { display: block; font-size: 11.5px; font-weight: 400; opacity: .8; }

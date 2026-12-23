@@ -3,6 +3,8 @@ import { updateGarrisons } from './garrison.js';
 import { startArena, updateArena, startCity, updateCity } from './modes.js';
 import { startStand, updateStand, updateCrates } from './stand.js';
 import { startStory, updateStory } from './story.js';
+import { startFirst, updateFirst } from './first.js';
+import { note } from './review.js';
 import { RES, AGES, UNITS, BUILDINGS, TECHS, RESOURCE_NODES, HOUSE_POP, AGE_BHP, STRIKES, TEAM_NAMES, TEAM_COLORS, MODULES } from './data.js';
 import { generateMap, makeRng } from './map.js';
 import { Pathfinder } from './path.js';
@@ -39,7 +41,7 @@ export class Sim {
       for (let k = 0; k < nv; k++) this.addUnit('villager', i, s.x + Math.cos(k) * 3.4, s.z + Math.sin(k) * 3.4);
       this.addUnit('scout', i, s.x + 4, s.z - 3.2);
     });
-    this.refresh(); this.updateFog(); if (this.cfg.mode === 'arena') startArena(this); if (this.cfg.mode === 'city') startCity(this); if (this.cfg.mode === 'stand') startStand(this); if (this.cfg.mode === 'story') startStory(this);
+    this.refresh(); this.updateFog(); if (this.cfg.mode === 'arena') startArena(this); if (this.cfg.mode === 'city') startCity(this); if (this.cfg.mode === 'stand') startStand(this); if (this.cfg.mode === 'story') startStory(this); if (this.cfg.first) startFirst(this);
   }
 
   initGrid(map) {
@@ -193,6 +195,7 @@ export class Sim {
       for (const u of p.units) { const r = rg + (UNITS[u.type].regen || 0) + (u.kills > 4 ? 1 : 0); if (r && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + r); }
       if (p.res.food < 50 && p.blds.some(b => b.type === 'tc') && !p.units.some(u => UNITS[u.type].worker)) p.res.food += 2; // comeback: never permanently stuck
       if (p.mul.reveal) p.reveal = true;
+      if (p.human && this.tick % 100 === 0) note(this, p);
       if (this.tick % 100 === 0) { p.hist.push([this.tick / 10 | 0, this.score(p) | 0]); if (p.hist.length > 240) p.hist = p.hist.filter((_, i) => i % 2); }
     }
   }
@@ -248,7 +251,7 @@ export class Sim {
   timeUp() { // timed matches: best team score wins
     const t = {}; for (const p of this.players) t[p.team] = (t[p.team] || 0) + this.score(p) * (p.alive ? 1 : 0); const best = Object.keys(t).sort((a, b) => t[b] - t[a])[0]; this.win(+best, 'Time is up. Highest score wins'); }
   checkVictory() {
-    if (this.arena || this.stand || this.story) return;
+    if (this.arena || this.stand || this.story) return; if (this.cfg.first && !this.over) updateFirst(this);
     if (!this.over && this.cfg.timeLimit && this.tick >= this.cfg.timeLimit * 600) return this.timeUp();
     for (const p of this.players) {
       if (!p.alive) continue; const core = p.blds.some(b => b.type !== 'wall' && b.type !== 'gate' && b.type !== 'farm' && b.type !== 'house'), can = p.units.some(u => UNITS[u.type].worker);

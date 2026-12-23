@@ -5,6 +5,7 @@ import { UNITS, BUILDINGS, DIFFS } from './data.js';
 import { arenaUnits, price } from './modes.js';
 import { setOrder } from './units.js';
 import { TWISTS } from './daily.js';
+import { soldiersOf } from './review.js';
 
 export const WAVES = 12;
 const CALM = 300, FIRST = 450, LIMIT = 1500; // ticks: pause between waves, before the first one, and the longest a wave may hold up the next
@@ -61,7 +62,7 @@ function plan(sim) { // choose where the next wave comes from, early enough to w
 }
 const FAST = age => { const v = arenaUnits(age).filter(k => UNITS[k].tg !== 'a' && UNITS[k].pop < 8 && UNITS[k].age >= age - 1).map(k => UNITS[k].spd).sort((a, b) => a - b); return v[v.length * .6 | 0]; }; // the faster part of an age
 function spawnWave(sim) {
-  const A = sim.stand; A.wave++; A.phase = 'fight'; A.t = 0; const E = sim.players[1], was = A.last ?? sim.cfg.startAge, age = era(sim); A.last = age; const diff = E.diff ?? 1; E.age = age; for (const k of ['inf', 'cav', 'veh', 'siege', 'air']) E.mul['a_' + k] = E.mul['h_' + k] = 1 + GROW[diff] * (A.wave - 1); // later waves are tougher, not only bigger
+  const A = sim.stand; A.wave++; A.had = soldiersOf(sim.players[0]); A.phase = 'fight'; A.t = 0; const E = sim.players[1], was = A.last ?? sim.cfg.startAge, age = era(sim); A.last = age; const diff = E.diff ?? 1; E.age = age; for (const k of ['inf', 'cav', 'veh', 'siege', 'air']) E.mul['a_' + k] = E.mul['h_' + k] = 1 + GROW[diff] * (A.wave - 1); // later waves are tougher, not only bigger
   const T = TWISTS[sim.cfg.twist] || {}, boss = T.boss || A.wave % 4 === 0 || A.wave === WAVES;
   let pts = BUDGET[age] * (.22 + .1 * A.wave + .034 * A.wave * A.wave) * HARD[diff] * (T.size || 1); const L = arenaUnits(age).filter(k => { const d = UNITS[k]; if (T.fast && d.spd < FAST(age)) return false; return d.tg !== 'a' && d.age >= age - 1 && d.pop < 8 && !d.nuke && (!d.fly || A.wave > 3); }), W = sim.walker(1), step = was < age ? .8 : 1; pts *= step * .82 ** Math.max(0, waveAge(sim, A.wave) - age); // staying behind: old weapons kill slowly, so the crowd is smaller
   const put = (k, F, i) => { const d = UNITS[k]; for (let j = 0; j < 40; j++) { const a = (i + j) * 2.4, r = Math.sqrt(i + j) * Math.max(.7, d.r * 1.3), x = F.x + Math.cos(a) * r, z = F.z + Math.sin(a) * r; if (!sim.inMap(x, z) || (!d.fly && !W((z | 0) * sim.N + (x | 0)))) continue; const u = sim.addUnit(k, 1, x, z); u.hx = u.x; u.hz = u.z; return u; } };
