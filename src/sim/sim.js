@@ -4,6 +4,7 @@ import { startArena, updateArena, startCity, updateCity } from './modes.js';
 import { startStand, updateStand, updateCrates } from './stand.js';
 import { startStory, updateStory } from './story.js';
 import { startFirst, updateFirst } from './first.js';
+import { startSmash, updateSmash } from './smash.js';
 import { note } from './review.js';
 import { RES, AGES, UNITS, BUILDINGS, TECHS, RESOURCE_NODES, HOUSE_POP, AGE_BHP, STRIKES, TEAM_NAMES, TEAM_COLORS, MODULES } from './data.js';
 import { generateMap, makeRng } from './map.js';
@@ -35,13 +36,13 @@ export class Sim {
     this.players = this.cfg.players.map((p, i) => this.makePlayer(p, i));
     for (const r of map.res) this.addRes(r.type, r.x, r.z, r.n);
     this.players.forEach((p, i) => {
-      const s = map.starts[i]; p.home = { x: s.x, z: s.z }; if (this.cfg.mode === 'arena' || ((this.cfg.mode === 'stand' || this.cfg.mode === 'story') && i)) return;
+      const s = map.starts[i]; p.home = { x: s.x, z: s.z }; if (this.cfg.mode === 'arena' || this.cfg.mode === 'smash' || ((this.cfg.mode === 'stand' || this.cfg.mode === 'story') && i)) return;
       this.addBuilding('tc', i, s.x - 2, s.z - 2, true);
       const nv = this.cfg.startRes === 'low' ? 4 : 6;
       for (let k = 0; k < nv; k++) this.addUnit('villager', i, s.x + Math.cos(k) * 3.4, s.z + Math.sin(k) * 3.4);
       this.addUnit('scout', i, s.x + 4, s.z - 3.2);
     });
-    this.refresh(); this.updateFog(); if (this.cfg.mode === 'arena') startArena(this); if (this.cfg.mode === 'city') startCity(this); if (this.cfg.mode === 'stand') startStand(this); if (this.cfg.mode === 'story') startStory(this); if (this.cfg.first) startFirst(this);
+    this.refresh(); this.updateFog(); if (this.cfg.mode === 'arena') startArena(this); if (this.cfg.mode === 'city') startCity(this); if (this.cfg.mode === 'stand') startStand(this); if (this.cfg.mode === 'story') startStory(this); if (this.cfg.first) startFirst(this); if (this.cfg.mode === 'smash') startSmash(this);
   }
 
   initGrid(map) {
@@ -165,12 +166,12 @@ export class Sim {
     if (n) this.pathQ.splice(0, n);
     for (let i = 0; i < us.length; i++) if (!us[i].dead) updateUnit(this, us[i]);
     for (let i = this.blds.length - 1; i >= 0; i--) this.updateBuilding(this.blds[i]);
-    updateProjectiles(this); updateStrikes(this);
+    updateProjectiles(this); updateStrikes(this); if (this.smash) updateSmash(this);
     if (T % 12 === 0) this.moveDeer();
     if (T % 5 === 0) { this.refresh(); if (this.arena) updateArena(this); if (this.stand) updateStand(this); if (this.story) updateStory(this); updateCrates(this); }
     if (T % 5 === 2) this.updateFog();
     if (T % 10 === 0) { this.economy(); updateGarrisons(this); updateHeroes(this); if (this.city) updateCity(this); if (this.human >= 0 && !this.cfg.mode) updateGoals(this, this.players[this.human]); }
-    if (!this.arena) for (const p of this.players) if (p.alive && !((this.stand || this.story) && p.i)) { const th = p.human ? 10 : p.think || 20; if ((T + p.i * 3) % th === 0) think(this, p); }
+    if (!this.arena && !this.smash) for (const p of this.players) if (p.alive && !((this.stand || this.story) && p.i)) { const th = p.human ? 10 : p.think || 20; if ((T + p.i * 3) % th === 0) think(this, p); }
     if (T % 50 === 0) this.checkVictory();
     let dead = false; for (const u of us) if (u.dead) { dead = true; break; } if (dead) this.units = us.filter(u => !u.dead);
     if (this.resDirty) { this.res = this.res.filter(r => !r.dead); this.resDirty = false; }
@@ -251,7 +252,7 @@ export class Sim {
   timeUp() { // timed matches: best team score wins
     const t = {}; for (const p of this.players) t[p.team] = (t[p.team] || 0) + this.score(p) * (p.alive ? 1 : 0); const best = Object.keys(t).sort((a, b) => t[b] - t[a])[0]; this.win(+best, 'Time is up. Highest score wins'); }
   checkVictory() {
-    if (this.arena || this.stand || this.story) return; if (this.cfg.first && !this.over) updateFirst(this);
+    if (this.arena || this.stand || this.story || this.smash) return; if (this.cfg.first && !this.over) updateFirst(this);
     if (!this.over && this.cfg.timeLimit && this.tick >= this.cfg.timeLimit * 600) return this.timeUp();
     for (const p of this.players) {
       if (!p.alive) continue; const core = p.blds.some(b => b.type !== 'wall' && b.type !== 'gate' && b.type !== 'farm' && b.type !== 'house'), can = p.units.some(u => UNITS[u.type].worker);
@@ -264,7 +265,7 @@ export class Sim {
   // ---- save / load
   save() {
     const fog = []; let c = 0, v = 0; for (const x of this.fog) { const b = x ? 1 : 0; if (b === v) c++; else { fog.push(c); v = b; c = 1; } } fog.push(c);
-    return JSON.stringify({ v: 1, cfg: this.cfg, arena: this.arena, city: this.city, stand: this.stand, story: this.story, crates: this.crates, crT: this.crT, tick: this.tick, rnd: this.rnd.get(), nextId: this.nextId, fog, over: this.over, res: this.res.map(r => [r.id, r.type, r.x, r.z, Math.round(r.n * 100) / 100, ...(r.g ? [r.g] : [])]),
+    return JSON.stringify({ v: 1, cfg: this.cfg, arena: this.arena, city: this.city, stand: this.stand, story: this.story, smash: this.smash, crates: this.crates, crT: this.crT, tick: this.tick, rnd: this.rnd.get(), nextId: this.nextId, fog, over: this.over, res: this.res.map(r => [r.id, r.type, r.x, r.z, Math.round(r.n * 100) / 100, ...(r.g ? [r.g] : [])]),
       players: this.players.map(p => ({ ...p, units: [], blds: [] })), blds: this.blds, units: this.units.filter(u => !u.dead).map(u => ({ ...u, path: null, preq: null, pk: '' })), strikes: this.strikes, zones: this.zones });
   }
   static load(json) {
@@ -273,7 +274,7 @@ export class Sim {
     for (const b of s.blds) { sim.ents.set(b.id, b); sim.blds.push(b); sim.players[b.p].blds.push(b); sim.setCells(b, true); }
     for (const u of s.units) { sim.ents.set(u.id, u); sim.units.push(u); }
     let i = 0, v = 0; for (const c of s.fog) { if (v) sim.fog.fill(1, i, i + c); i += c; v ^= 1; }
-    sim.arena = s.arena; sim.city = s.city; sim.stand = s.stand; sim.story = s.story; sim.crates = s.crates || []; sim.crT = s.crT; sim.strikes = s.strikes; sim.zones = s.zones; sim.refresh(); sim.updateFog(); return sim;
+    sim.arena = s.arena; sim.city = s.city; sim.stand = s.stand; sim.story = s.story; sim.smash = s.smash; sim.crates = s.crates || []; sim.crT = s.crT; sim.strikes = s.strikes; sim.zones = s.zones; sim.refresh(); sim.updateFog(); return sim;
   }
 }
 export { RES, AGES };

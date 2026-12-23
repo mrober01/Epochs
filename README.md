@@ -18,6 +18,7 @@ A real-time strategy game that runs from mud huts to motherships. Free, no accou
 
 - **Battle Arena:** no base. Buy an army, press Fight, best of five.
 - **Story:** five short missions, from the Dark Age to Mars, with stars to earn.
+- **Smash!** 90 seconds of knocking a city down with meteors, tornadoes and a giant dinosaur. Just tap.
 - **Last Stand:** hold your town through 12 waves and their bosses. After each wave pick a bonus, and stay in your age or move up.
 - **Daily Challenge:** one Last Stand a day with a twist, the same for everyone. Share how far you got.
 - **City Builder:** no enemies. Keep people happy and grow a megacity.

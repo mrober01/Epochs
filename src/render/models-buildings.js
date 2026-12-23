@@ -163,5 +163,6 @@ NATURE_HD.berry = NATURE.berry;
   NATURE.oak2 = crown([.09, 1.4], '#416f2a', [[0, 1.5, 0, .46, 1.35], [.2, 1.15, .2, .3], [-.2, 1.9, 0, .27]], ['#5c9636', '#74b34a', '#4b8430', '#69a53e']);
   NATURE.pine = k => { k.cyl(0, -.3, 0, .08, .9, { c: '#4d3625', n: 6, m: M.wood }); k.part(A.sway, [0, 0, 0], q => { for (let i = 0; i < 4; i++) q.cone(0, .48 + i * .42, 0, .44 - i * .09, .72, { c: '#1d4427', n: 7, m: M.leaf, ry: i }); const L = []; for (let j = 0; j < 8; j++) { const y = .5 + j * .24, R = .68 - j * .078, n = 11 - j; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + j * 1.1, X = Math.cos(a), Z = Math.sin(a); L.push([X * R * .25, y + .12, Z * R * .25, X * R * .85, -.2, Z * R * .85, .1, X * .6, .8, Z * .6]); } } leaves(q, L, ['#2a5c35', '#30683b', '#3a7544']); }); }; }
 import { LANDMARKS } from './scenery.js';
-Object.assign(NATURE, LANDMARKS);
+import { PLACES, COVER } from './places.js';
+Object.assign(NATURE, LANDMARKS, PLACES, COVER);
 export function natureModel(n) { Kit.low = n === 'berry'; const k = new Kit(); Kit.low = false; (n.endsWith('+') ? NATURE_HD[n.slice(0, -1)] : NATURE[n])(k); return k.build(); }

@@ -1,6 +1,7 @@
 // Every player action (human, autopilot or AI) goes through runCommand. Returns true/false or an error string.
 import { UNITS, BUILDINGS, TECHS, AGES, STRIKES, RES } from './data.js';
 import { arenaCmd, god } from './modes.js';
+import { smashCmd } from './smash.js';
 import { standCmd } from './stand.js';
 import { undoCmd, planCmd } from './plans.js';
 import { adviceCmd } from './advise.js';
@@ -66,6 +67,7 @@ export function runCommand(sim, p, c) {
     case 'undo': return undoCmd(sim, p, c);
     case 'plan': return planCmd(sim, p, c);
     case 'coach': if (sim.story) sim.story.did = c.k; return true;
+    case 'smash': case 'sfree': return smashCmd(sim, c);
     case 'god': return god(sim, p, c.k, c.x, c.z);
     case 'cheat': if (c.k === 'res') for (const r of RES) P.res[r] += 5000; if (c.k === 'age' && P.age < sim.cfg.maxAge) sim.setAge(P, P.age + 1); if (c.k === 'reveal') { P.reveal = true; } if (c.k === 'instant') sim.cfg.instant = !sim.cfg.instant; if (c.k === 'spawn') sim.addUnit(c.u, p, c.x, c.z); return true;
   }

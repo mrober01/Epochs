@@ -1,4 +1,5 @@
 // Damage, projectiles, superweapon strikes, fallout.
+import { smashed } from './smash.js';
 import { UNITS, BUILDINGS, DMG, AGE_ATK, AGE_DT, AGE_PROJ, STRIKES, ABILITIES, rankOf } from './data.js';
 import { setOrder } from './units.js';
 import { gunners, leave } from './garrison.js';
@@ -33,7 +34,7 @@ export function hurt(sim, e, amt, dt, sp, sid) {
   if (sid && sp !== undefined && sp !== e.p) { const s = sim.ents.get(sid); if (s && !s.dead && s.k !== 'r') react(sim, e, d, s, isB); }
 }
 export function kill(sim, e, sp, sid) {
-  if (e.dead) return; const P = sim.players[e.p], K = sp !== undefined && sp !== e.p ? sim.players[sp] : null;
+  if (e.dead) return; if (sim.smash) smashed(sim, e); const P = sim.players[e.p], K = sp !== undefined && sp !== e.p ? sim.players[sp] : null;
   if (e.k === 'b') {
     sim.removeBuilding(e); if (e.gar) leave(sim, e, .35); P.st.bLost++; if (K) K.st.razed++; sim.emit('bdie', { x: e.x, z: e.z, s: e.s, k: e.type, p: e.p });
     if (BUILDINGS[e.type].melt && e.done >= 1) { sim.emit('melt', { x: e.x, z: e.z, p: e.p }); detonate(sim, e.x, e.z, 7, 2200, e.p, 'nuke'); }
@@ -87,6 +88,11 @@ export function detonate(sim, x, z, r, dmg, p, kind) {
   sim.emit('nuke', { x, z, r, k: kind });
 }
 export function launch(sim, p, kind, x, z, from) { const dur = kind === 'nuke' ? 7 : kind === 'orbital' ? 7.5 : kind === 'emp' ? 2.5 : 8; sim.strikes.push({ k: kind, p, x, z, t: 0, dur, sx: from.x, sz: from.z }); sim.emit('launch', { k: kind, p, x, z, sx: from.x, sz: from.z }); }
+function roam(sim, s, v, turn, gap) { // moves a strike towards the closest building in front of it; returns how far away that is
+  if (s.bx === undefined) { s.bx = s.x; s.bz = s.z; } if (s.dir === undefined) s.dir = sim.rnd() * 6.283; s.px = s.bx; s.pz = s.bz; let t = null, bd = 1e9; for (const L of [sim.blds, sim.units]) { if (L === sim.units && t) break; for (const b of L) if (!b.dead && sim.enemy(s.p, b.p)) { const d = Math.hypot(b.x - s.bx, b.z - s.bz), q = d + 2 * Math.abs(Math.atan2(Math.sin(Math.atan2(b.x - s.bx, b.z - s.bz) - s.dir), Math.cos(Math.atan2(b.x - s.bx, b.z - s.bz) - s.dir))); if (q < bd) { bd = q; t = b; } } }
+  let far = 99; if (t) { far = Math.max(0, Math.hypot(t.x - s.bx, t.z - s.bz) - (t.s || 0) / 2); const a = Math.atan2(t.x - s.bx, t.z - s.bz) - s.dir, d = Math.atan2(Math.sin(a), Math.cos(a)); s.dir += Math.max(-turn, Math.min(turn, d)); } else s.dir += (sim.rnd() - .5) * .2;
+  if (far > gap * .6) { s.bx = Math.max(3, Math.min(sim.N - 3, s.bx + Math.sin(s.dir) * v)); s.bz = Math.max(3, Math.min(sim.N - 3, s.bz + Math.cos(s.dir) * v)); } s.go = far > gap * .6 ? 1 : 0; return far;
+}
 export function updateStrikes(sim) {
   const T = sim.tick;
   sim.strikes = sim.strikes.filter(s => {
@@ -98,6 +104,15 @@ export function updateStrikes(sim) {
       if (s.t >= s.dur) { empPulse(sim, s.x, s.z, S.r, s.p); return false; }
     } else if (s.k === 'barrage') {
       if (T % 3 === 0) { const a = sim.rnd() * 6.283, d = Math.sqrt(sim.rnd()) * S.r, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; splash(sim, x, z, 2, s.dmg, 'bomb', s.p); sim.emit('impact', { x, z, y: 0, k: 'shell', r: 2 }); }
+      if (s.t >= s.dur) return false;
+    } else if (s.k === 'rock') {
+      if (s.t >= s.dur) { splash(sim, s.x, s.z, S.r, s.dmg, 'bomb', s.p); splash(sim, s.x, s.z, S.r, s.dmg * .6, 'bomb', s.p, 0, true); sim.emit('impact', { x: s.x, z: s.z, y: 0, k: 'rock', r: 3 }); return false; }
+    } else if (s.k === 'tornado') { roam(sim, s, .34, .09, 1); // wanders from building to building, dragging troops along
+      if (T % 3 === 0) { splash(sim, s.bx, s.bz, S.r, s.dmg, 'bomb', s.p); splash(sim, s.bx, s.bz, S.r, s.dmg, 'missile', s.p, 0, true); } sim.forNear(s.bx, s.bz, S.r + 2, u => { if (u.p === s.p) return; const dx = s.bx - u.x, dz = s.bz - u.z, d = Math.hypot(dx, dz) || 1; u.x += (dx / d * .25 - dz / d * .45); u.z += (dz / d * .25 + dx / d * .45); u.x = Math.max(1, Math.min(sim.N - 1, u.x)); u.z = Math.max(1, Math.min(sim.N - 1, u.z)); });
+      if (s.t >= s.dur) return false;
+    } else if (s.k === 'dino') { // drops in, stomps and breathes fire, then leaves
+      if (s.t < 1) { s.bx = s.px = s.x; s.bz = s.pz = s.z; } else { if (!s.down) { s.down = 1; splash(sim, s.x, s.z, 3.6, s.dmg * 1.4, 'bomb', s.p); sim.emit('impact', { x: s.x, z: s.z, y: 0, k: 'rock', r: 4 }); sim.emit('roar', { x: s.x, z: s.z }); }
+        const near = roam(sim, s, s.t > s.dur - 1 ? 0 : .3, .16, 1.9), fx = s.bx + Math.sin(s.dir) * 3, fz = s.bz + Math.cos(s.dir) * 3; if (T % 6 === 0) { splash(sim, s.bx, s.bz, S.r, s.dmg * .55, 'bomb', s.p); sim.emit('stomp', { x: s.bx, z: s.bz }); } s.fire = near < 4.5 && (s.t % 3) < 1.7 ? 1 : 0; if (s.fire && T % 3 === 0) splash(sim, fx, fz, 2.2, s.dmg * .4, 'bomb', s.p); if (T % 60 === 0) sim.emit('roar', { x: s.bx, z: s.bz }); }
       if (s.t >= s.dur) return false;
     } else if (s.k === 'orbital') {
       const q = s.t - 1.5; if (q > 0) { s.bx = s.x + Math.cos(q * 1.4) * q * .75; s.bz = s.z + Math.sin(q * 1.4) * q * .75; const dm = S.dmg * DT; sim.forNear(s.bx, s.bz, S.r, u => { if (sim.enemy(s.p, u.p) && Math.hypot(u.x - s.bx, u.z - s.bz) < S.r) hurt(sim, u, dm, 'energy', s.p); }); for (const b of [...sim.blds]) if (sim.enemy(s.p, b.p) && Math.hypot(b.x - s.bx, b.z - s.bz) < S.r + b.s / 2) hurt(sim, b, dm, 'energy', s.p); }

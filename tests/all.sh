@@ -13,6 +13,7 @@ sim node tests/sim.test.mjs quick
 daily node tests/daily.test.mjs
 easy node tests/easy.test.mjs
 first node tests/first.test.mjs
+smash node tests/smash.test.mjs
 garrison node tests/garrison.test.mjs
 fight node tests/fight.test.mjs
 modes node tests/modes.test.mjs
@@ -25,5 +26,6 @@ E
 for s in lesson move bar place; do for m in up side desk; do echo "drag-$m-$s node tests/drag.test.mjs $m $s"; done; done
 for m in auto touch mouse save low; do echo "ui-$m node tests/ui.test.mjs $m"; done
 for i in 0 1 2 3; do echo "layout-$i env PART=$i node tests/layout.test.mjs"; echo "layout-simple-$i env PART=$i SIMPLE=1 node tests/layout.test.mjs"; done
+for m in up side desk small; do echo "smash-$m node tests/smashui.test.mjs $m"; done
 echo "troops node tests/troops.test.mjs"; echo "cinema node tests/cinema.test.mjs"; echo "dist node tests/dist.test.mjs" ) | xargs -P 5 -L 1 bash -c 'run "$@"' _ &
 wait; grep -h "FAIL" $D/*.txt | sort | uniq | head -40; [ -e $D/failed ] && echo "FAILED: $(tr '\n' ' ' < $D/failed)" || echo "EVERYTHING PASSED in $((SECONDS-T0))s"; [ ! -e $D/failed ]

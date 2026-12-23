@@ -162,6 +162,9 @@ export const STRIKES = {
   emp:       { n: 'EMP Pulse', i: '🌩️', recharge: 130, r: 10, dmg: 0, d: 'Buildings off for 25s, machines frozen for 8s, shields drained.' },
   barrage:   { n: 'Artillery Barrage', i: '💥', r: 5, dmg: 0, hidden: 1 },
   orbital:   { n: 'Orbital Laser', i: '🛰️', recharge: 150, r: 3.2, dmg: 900, d: 'Sweeping beam for 6 seconds.' },
+  rock:      { n: 'Meteor', i: '☄️', r: 2.3, dmg: 420, hidden: 1 },
+  tornado:   { n: 'Tornado', i: '🌪️', r: 3, dmg: 75, hidden: 1 },
+  dino:      { n: 'Giant dinosaur', i: '🦖', r: 2.6, dmg: 420, hidden: 1 },
   blackhole: { n: 'Black Hole', i: '🌀', recharge: 260, r: 10, dmg: 7000, d: 'Drags everything in, then collapses.' },
 };
 

@@ -54,7 +54,7 @@ export function updateCity(sim, first) { // once per second
 
 // ---------------------------------------------------------------- god powers: hit everybody in the area, whoever they belong to
 export const POWERS = {
-  barrage: { i: '☄️', n: 'Meteors', r: 5 }, orbital: { i: '🛰️', n: 'Death ray', r: 3.2 }, nuke: { i: '☢️', n: 'Nuke', r: 9 }, blackhole: { i: '🌀', n: 'Black hole', r: 10 }, emp: { i: '🌩️', n: 'EMP', r: 10 },
+  dino: { i: '🦖', n: 'Dinosaur', r: 2.6 }, tornado: { i: '🌪️', n: 'Tornado', r: 3 }, barrage: { i: '☄️', n: 'Meteors', r: 5 }, orbital: { i: '🛰️', n: 'Death ray', r: 3.2 }, nuke: { i: '☢️', n: 'Nuke', r: 9 }, blackhole: { i: '🌀', n: 'Black hole', r: 10 }, emp: { i: '🌩️', n: 'EMP', r: 10 },
   army: { i: '🪂', n: 'Drop army', r: 4 }, heal: { i: '💖', n: 'Heal', r: 9 }, charm: { i: '🧲', n: 'Mind control', r: 6 }, rage: { i: '🔥', n: 'Rage', r: 9 },
 };
 export function god(sim, p, k, x, z) {
@@ -63,6 +63,6 @@ export function god(sim, p, k, x, z) {
   else if (k === 'rage') { near(u => { u.buff = sim.tick + 300; }); sim.emit('ability', { x, z, k: 'rally', p }); }
   else if (k === 'charm') { let n = 0; near(u => { if (u.p === p) return; u.p = p; u.q = []; u.wave = 0; setOrder(u, { t: 'idle' }); u.hx = u.x; u.hz = u.z; n++; }); for (const u of sim.units) if (u.tgt) u.tgt = 0; sim.refresh(); sim.emit('ability', { x, z, k: 'barrage', p }); return n ? true : 'Nobody there to charm'; }
   else if (k === 'army') { const L = arenaUnits(P.age).filter(u => UNITS[u].tg !== 'a').slice(0, 7), w = sim.walker(p); let n = 0; for (let i = 0; i < 40 && n < 8; i++) { const a = i * 2.4, q = .5 * Math.sqrt(i) * 1.3, X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q, u = L[(sim.rnd() * L.length) | 0]; if (!sim.inMap(X, Z) || (!UNITS[u].fly && !w((Z | 0) * sim.N + (X | 0)))) continue; sim.addUnit(u, p, X, Z); n++; } sim.refresh(); return n ? true : 'No room there'; }
-  else { const dur = { nuke: 5.5, orbital: 7.5, emp: 1.5, barrage: 5, blackhole: 8 }[k]; sim.strikes.push({ k, p: own ? p : -1, x, z, t: 0, dur, sx: x + 25, sz: z + 25, dmg: 45 + 60 * P.age, chk: 1 }); }
+  else { const dur = { nuke: 5.5, orbital: 7.5, emp: 1.5, barrage: 5, blackhole: 8, rock: .7, tornado: 12, dino: 18 }[k], hit = { rock: 500, tornado: 90, dino: 450 }[k]; sim.strikes.push({ k, p: own ? p : -1, x, z, t: 0, dur, sx: x + 25, sz: z + 25, dmg: hit ? hit * (1 + P.age * .35) : 45 + 60 * P.age, chk: 1 }); }
   if (own) A.pow[k]--; return true;
 }
