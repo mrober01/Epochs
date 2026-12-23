@@ -4,9 +4,10 @@ import { UNITS, BUILDINGS, DMG, AGE_ATK, AGE_DT, AGE_PROJ, STRIKES, ABILITIES, r
 import { setOrder } from './units.js';
 import { gunners, leave } from './garrison.js';
 import { raided } from './review.js';
+import { ignite, chain, pull, burnGround, fireZone } from './elements.js';
 const DT = .1;
-const PSPD = { arrow: 13, bullet: 34, boulder: 8, ball: 14, shell: 20, bomb: 8, rocket: 15, airbomb: 5, plasma: 24, beam: 400, rail: 300, torpedo: 5 };
-const ARC = { arrow: .12, boulder: .45, ball: .12, shell: .12, bomb: .4 };
+const PSPD = { arrow: 13, bullet: 34, boulder: 8, ball: 14, shell: 20, bomb: 8, rocket: 15, airbomb: 5, plasma: 24, beam: 400, rail: 300, torpedo: 5, farrow: 12, flame: 9, arc: 400, firerocket: 14, void: 9 };
+const ARC = { arrow: .12, boulder: .45, ball: .12, shell: .12, bomb: .4, farrow: .14, firerocket: .22, void: .18 };
 
 export const cls = e => e.k === 'b' ? 'bld' : UNITS[e.type].cls;
 export function canHit(tg, e) { const air = e.k === 'u' && !!UNITS[e.type].fly; return tg === 'b' || (tg === 'a') === air; }
@@ -28,7 +29,7 @@ export function hurt(sim, e, amt, dt, sp, sid) {
   if (!e || e.dead || e.k === 'r') return; const isB = e.k === 'b', d = isB ? BUILDINGS[e.type] : UNITS[e.type], P = sim.players[e.p];
   if (dt !== 'nuke' || amt < 1500) for (const b of P.blds) if (b.shp > 0 && b.done >= 1) { const R = BUILDINGS[b.type].shield; if (R && (b.x - e.x) ** 2 + (b.z - e.z) ** 2 < R * R) { const t = Math.min(b.shp, amt); b.shp -= t; amt -= t; b.sh = sim.tick; if (amt <= 0) return; break; } }
   let dmg = Math.max(amt * .12, amt * (DMG[dt][isB ? 'bld' : d.cls] ?? 1) - (d.arm || 0)); if (isB && e.done < 1) dmg *= 1.5; if (!isB && e.kills > 2) dmg *= 1 - rankOf(e.kills) * .07;
-  e.hp -= dmg; e.hit = sim.tick;
+  e.hp -= dmg; e.hit = sim.tick; if (dt === 'fire') ignite(sim, e, amt, sp);
   if (sp !== undefined && sp !== e.p && e.type !== 'scout' && !(e.o && e.o.t === 'explore') && (!P.attacked || sim.tick - P.attacked.t > 20 || (P.attacked.x - e.x) ** 2 + (P.attacked.z - e.z) ** 2 < 400)) { const fresh = !P.attacked || sim.tick - P.attacked.t > 250; P.attacked = { t: sim.tick, x: e.x, z: e.z, by: sp, b: isB || !!d.worker }; if (P.human && (isB || d.worker || fresh)) raided(sim, P, e, fresh); if (fresh) sim.emit('alert', { p: e.p, x: e.x, z: e.z }); }
   if (e.hp <= 0) return kill(sim, e, sp, sid);
   if (sid && sp !== undefined && sp !== e.p) { const s = sim.ents.get(sid); if (s && !s.dead && s.k !== 'r') react(sim, e, d, s, isB); }
@@ -49,11 +50,11 @@ export function splash(sim, x, z, r, amt, dt, p, sid, air, skip) {
 export function fire(sim, s, t, a) {
   s.atkT = sim.tick; const isU = s.k === 'u', d = isU ? UNITS[s.type] : BUILDINGS[s.type];
   if (!a.proj) { hurt(sim, t, a.atk, a.dt, s.p, s.id); sim.emit('melee', { x: t.x, z: t.z, k: s.type }); return; }
-  const dist = Math.hypot(t.x - s.x, t.z - s.z), sp = PSPD[a.proj], y0 = a.proj === 'torpedo' ? .04 : isU ? (d.fly ? flyY(s.type) : .7 * (d.r > .5 ? 1.3 : 1)) : s.type === 'castle' ? 4 : s.type === 'tower' || s.type === 'lasertower' ? 3.2 : 1.6;
+  const dist = Math.hypot(t.x - s.x, t.z - s.z), sp = PSPD[a.proj], y0 = a.proj === 'torpedo' ? .04 : isU ? (d.fly ? flyY(s.type) : .7 * (d.r > .5 ? 1.3 : 1)) : s.type === 'castle' ? 4 : s.type === 'teslatower' ? 3.35 : s.type === 'tower' || s.type === 'lasertower' ? 3.2 : 1.6;
   const y1 = a.proj === 'torpedo' ? .04 : t.k === 'u' ? (UNITS[t.type].fly ? flyY(t.type) : .5) : .9; let tx = t.x, tz = t.z;
   if (t.k === 'b') { tx += (sim.rnd() - .5) * t.s * .5; tz += (sim.rnd() - .5) * t.s * .5; }
   const dur = Math.max(.05, Math.hypot(dist, y1 - y0) / sp);
-  sim.projs.push({ k: a.proj, p: s.p, sid: s.id, tid: t.id, x: s.x + Math.sin(s.dir) * .4, z: s.z + Math.cos(s.dir) * .4, y: Math.max(0, sim.height(s.x, s.z)) + y0, tx, tz, y1, t: 0, dur, arc: (ARC[a.proj] || 0) * dist, atk: a.atk, dt: a.dt, spl: a.spl || 0, air: t.k === 'u' && !!UNITS[t.type].fly, id: sim.nextId++, r: sim.rnd() });
+  sim.projs.push({ k: a.proj, p: s.p, sid: s.id, tid: t.id, x: s.x + Math.sin(s.dir) * .4, z: s.z + Math.cos(s.dir) * .4, y: Math.max(0, sim.height(s.x, s.z)) + y0, tx, tz, y1, t: 0, dur, arc: (ARC[a.proj] || 0) * dist, atk: a.atk, dt: a.dt, spl: a.spl || 0, ...(a.chain ? { ch: a.chain } : {}), ...(a.pool ? { pool: a.pool } : {}), ...(a.pull ? { pull: a.pull } : {}), air: t.k === 'u' && !!UNITS[t.type].fly, id: sim.nextId++, r: sim.rnd() });
   sim.emit('fire', { x: s.x, z: s.z, y: y0, k: a.proj, d: s.dir, tx, tz, y1, u: s.type });
 }
 export const flyY = type => ({ heli: 4, drone: 3.6, mothership: 8, nukebomber: 7.5, stealth: 7.5, jet: 6.4, starfighter: 6.8, biplane: 5 }[type] || 6);
@@ -64,8 +65,10 @@ export function updateProjectiles(sim) {
     const q = l[i]; q.t += DT; const t = q.tid && sim.ents.get(q.tid);
     if (t && t.k === 'u' && (q.spl === 0 || q.k === 'rocket' || q.k === 'plasma' || q.k === 'beam')) { q.tx = t.x; q.tz = t.z; }
     if (q.t < q.dur) { l[w++] = q; continue; }
+    if (q.pull) pull(sim, q); if (q.pool) burnGround(sim, q.tx, q.tz, q.spl * .8, q.pool, q.p);
     if (q.spl) { if (t) hurt(sim, t, q.atk * (Math.hypot(t.x - q.tx, t.z - q.tz) < q.spl + (t.k === 'b' ? t.s : .3) ? 1 : 0), q.dt, q.p, q.sid); splash(sim, q.tx, q.tz, q.spl, q.atk, q.dt, q.p, q.sid, q.air, t); }
     else if (t) hurt(sim, t, q.atk, q.dt, q.p, q.sid);
+    if (q.ch && t) chain(sim, q, t);
     sim.emit('impact', { x: q.tx, z: q.tz, y: q.y1, k: q.k, r: q.spl });
   }
   l.length = w;
@@ -123,7 +126,7 @@ export function updateStrikes(sim) {
     }
     return true;
   });
-  if (sim.zones.length) sim.zones = sim.zones.filter(z => { z.t -= DT; if (T % 10 === 0) sim.forNear(z.x, z.z, z.r, u => { if (UNITS[u.type].fly) return; if (Math.hypot(u.x - z.x, u.z - z.z) < z.r) { const c = UNITS[u.type].cls; hurt(sim, u, c === 'inf' || c === 'cav' ? 9 : 4, 'nuke'); } }); return z.t > 0; });
+  if (sim.zones.length) sim.zones = sim.zones.filter(z => { z.t -= DT; if (z.k === 'fire') { fireZone(sim, z); return z.t > 0; } if (T % 10 === 0) sim.forNear(z.x, z.z, z.r, u => { if (UNITS[u.type].fly) return; if (Math.hypot(u.x - z.x, u.z - z.z) < z.r) { const c = UNITS[u.type].cls; hurt(sim, u, c === 'inf' || c === 'cav' ? 9 : 4, 'nuke'); } }); return z.t > 0; });
 }
 
 export function empPulse(sim, x, z, r, p) {

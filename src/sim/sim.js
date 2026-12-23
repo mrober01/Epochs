@@ -5,6 +5,7 @@ import { startStand, updateStand, updateCrates } from './stand.js';
 import { startStory, updateStory } from './story.js';
 import { startFirst, updateFirst } from './first.js';
 import { startSmash, updateSmash } from './smash.js';
+import { startBlitz, updateBlitz } from './blitz.js';
 import { note } from './review.js';
 import { RES, AGES, UNITS, BUILDINGS, TECHS, RESOURCE_NODES, HOUSE_POP, AGE_BHP, STRIKES, TEAM_NAMES, TEAM_COLORS, MODULES } from './data.js';
 import { generateMap, makeRng } from './map.js';
@@ -12,6 +13,7 @@ import { Pathfinder } from './path.js';
 import { updateUnit } from './units.js';
 import { updateGoals } from './goals.js';
 import { updateProjectiles, updateStrikes, buildingAttack, updateHeroes } from './combat.js';
+import { updateBurning, industry, mine, heal } from './elements.js';
 import { think } from './brain.js';
 import { runCommand } from './commands.js';
 
@@ -28,6 +30,7 @@ const START_RES = {
   high: { food: 1500, wood: 1500, stone: 1000, gold: 1000, oil: 300, uran: 100 }, huge: { food: 20000, wood: 20000, stone: 20000, gold: 20000, oil: 10000, uran: 5000 },
 };
 
+const HEAVY = new Set(['factory', 'siege', 'dock', 'airbase']); // what a Steelworks speeds up
 export class Sim {
   constructor(cfg) {
     this.cfg = { ...DEFAULT_CFG, ...cfg };
@@ -42,7 +45,7 @@ export class Sim {
       for (let k = 0; k < nv; k++) this.addUnit('villager', i, s.x + Math.cos(k) * 3.4, s.z + Math.sin(k) * 3.4);
       this.addUnit('scout', i, s.x + 4, s.z - 3.2);
     });
-    this.refresh(); this.updateFog(); if (this.cfg.mode === 'arena') startArena(this); if (this.cfg.mode === 'city') startCity(this); if (this.cfg.mode === 'stand') startStand(this); if (this.cfg.mode === 'story') startStory(this); if (this.cfg.first) startFirst(this); if (this.cfg.mode === 'smash') startSmash(this);
+    this.refresh(); this.updateFog(); if (this.cfg.mode === 'arena') startArena(this); if (this.cfg.mode === 'city') startCity(this); if (this.cfg.mode === 'stand') startStand(this); if (this.cfg.mode === 'story') startStory(this); if (this.cfg.first) startFirst(this); if (this.cfg.blitz) startBlitz(this); if (this.cfg.mode === 'smash') startSmash(this);
   }
 
   initGrid(map) {
@@ -70,7 +73,7 @@ export class Sim {
 
   // ---- helpers
   get human() { return this.players.findIndex(p => p.human); }
-  M(p, k) { const v = this.players[p].mul[k] || 1; return this.cfg.pace > 1 && (k === 'gather' || k === 'gen' || k === 'tspd' || k === 'bspd') ? v * this.cfg.pace : v; }
+  M(p, k) { const Q = this.players[p], v = (Q.mul[k] || 1) * (Q.ind && Q.ind[k] || 1); return this.cfg.pace > 1 && (k === 'gather' || k === 'gen' || k === 'tspd' || k === 'bspd') ? v * this.cfg.pace : v; }
   enemy(a, b) { if (a < 0) return true; /* acts of god */ return this.players[a].team !== this.players[b].team; }
   emit(t, o) { if (this.ev.length < 600) { o.t = t; this.ev.push(o); } }
   walker(p) { const t = this.players[p].team + 2; return this.walkers[t] || (this.walkers[t] = (wk => i => { const v = wk[i]; return v === 0 || v === t; })(this.wk)); }
@@ -166,9 +169,9 @@ export class Sim {
     if (n) this.pathQ.splice(0, n);
     for (let i = 0; i < us.length; i++) if (!us[i].dead) updateUnit(this, us[i]);
     for (let i = this.blds.length - 1; i >= 0; i--) this.updateBuilding(this.blds[i]);
-    updateProjectiles(this); updateStrikes(this); if (this.smash) updateSmash(this);
+    updateProjectiles(this); updateStrikes(this); updateBurning(this); if (this.smash) updateSmash(this);
     if (T % 12 === 0) this.moveDeer();
-    if (T % 5 === 0) { this.refresh(); if (this.arena) updateArena(this); if (this.stand) updateStand(this); if (this.story) updateStory(this); updateCrates(this); }
+    if (T % 5 === 0) { this.refresh(); if (this.arena) updateArena(this); if (this.stand) updateStand(this); if (this.story) updateStory(this); if (this.cfg.blitz) updateBlitz(this); updateCrates(this); }
     if (T % 5 === 2) this.updateFog();
     if (T % 10 === 0) { this.economy(); updateGarrisons(this); updateHeroes(this); if (this.city) updateCity(this); if (this.human >= 0 && !this.cfg.mode) updateGoals(this, this.players[this.human]); }
     if (!this.arena && !this.smash) for (const p of this.players) if (p.alive && !((this.stand || this.story) && p.i)) { const th = p.human ? 10 : p.think || 20; if ((T + p.i * 3) % th === 0) think(this, p); }
@@ -182,14 +185,15 @@ export class Sim {
     for (const u of this.units) { if (u.dead) continue; const p = this.players[u.p]; p.units.push(u); p.pop += UNITS[u.type].pop; if (u.carry && u.o.t === 'idle') p.idle++; }
     for (const p of this.players) {
       for (const b of p.blds) { if (b.done < 1) continue; if (b.gar) for (const u of b.gar) p.pop += UNITS[u.type].pop; const d = BUILDINGS[b.type]; if (b.emp > this.tick) { if (d.pop) p.cap += b.type === 'house' ? HOUSE_POP[p.age] : d.pop; continue; } if (d.pop) p.cap += b.type === 'house' ? HOUSE_POP[p.age] : d.pop; if (d.pw > 0) p.pwMake += d.pw * this.M(p.i, 'power'); else if (d.pw) p.pwUse -= d.pw; }
-      p.cap = Math.min(this.cfg.popCap, p.cap); p.pw = p.pwUse ? Math.min(1, p.pwMake / p.pwUse) : 1;
+      p.cap = Math.min(this.cfg.popCap, p.cap); p.pw = p.pwUse ? Math.min(1, p.pwMake / p.pwUse) : 1; industry(p, this.tick);
     }
   }
   economy() { // once per second
     for (const p of this.players) {
-      if (!p.alive) continue; const g = this.M(p.i, 'gen') * (p.human ? 1 : p.bonus || 1), rg = p.mul.regen || 0;
+      if (!p.alive) continue; const g = this.M(p.i, 'gen') * (p.human ? 1 : p.bonus || 1), rg = p.mul.regen || 0; let paid = 0;
       for (const b of p.blds) {
         if (b.done < 1 || b.emp > this.tick) continue; const d = BUILDINGS[b.type]; const pw = d.pw < 0 ? Math.max(.2, p.pw) : 1;
+        if (d.interest && !paid) { paid = 1; p.res.gold += Math.min(2.5, p.res.gold * .0012) * g; }
         if (d.gen) for (const r in d.gen) p.res[r] += d.gen[r] * g * pw * this.M(p.i, 'gen_' + r);
         if (rg && b.hp < b.mhp) b.hp = Math.min(b.mhp, b.hp + rg * 2);
       }
@@ -204,7 +208,7 @@ export class Sim {
 
   updateBuilding(b) {
     if (b.dead || b.done < 1 || b.emp > this.tick) return; const P = this.players[b.p], d = BUILDINGS[b.type], pw = d.pw < 0 ? Math.max(.25, P.pw) : 1;
-    if (d.atk) buildingAttack(this, b, d, pw);
+    if (d.atk) buildingAttack(this, b, d, pw); if (d.mine) return mine(this, b, d); if (d.heal) heal(this, b, d);
     if (d.shield) b.shp = Math.min(d.shp, b.shp + (P.pw > .5 ? 14 : 0)); // 140/s
     if (d.abm && b.cd > 0) b.cd -= DT * pw;
     if (d.strike) { const s = STRIKES[d.strike]; if (s.recharge && b.stock < 1) { b.chg += DT * pw / s.recharge * Math.sqrt(this.cfg.pace || 1) * (this.cfg.instant && P.human ? 30 : 1); if (b.chg >= 1) { b.chg = 0; b.stock = 1; this.emit('ready', { p: b.p, k: d.strike, id: b.id }); } } }
@@ -212,7 +216,7 @@ export class Sim {
     if (d.ark && !this.over && !b.won) { b.won = 1; this.emit('ark', { x: b.x, z: b.z, p: b.p }); if (this.cfg.victory !== 'sandbox') this.win(P.team, 'Interstellar Ark'); }
     if (b.rep && b.q.length === 0 && this.afford(b.p, UNITS[b.rep].cost)) this.cmd(b.p, { c: 'train', id: b.id, u: b.rep, n: 1 });
     const q = b.q[0]; if (!q) return;
-    let sp = pw; if (q.u) { if (P.pop + UNITS[q.u].pop > P.cap && q.t >= q.total) { b.housed = 1; return; } sp *= this.M(b.p, 'tspd'); } else sp *= this.cfg.pace || 1; if (q.tech) sp *= P.blds.some(x => x.type === 'datacenter' && x.done >= 1) ? 1.25 : 1;
+    let sp = pw; if (q.u) { if (P.pop + UNITS[q.u].pop > P.cap && q.t >= q.total) { b.housed = 1; return; } sp *= this.M(b.p, 'tspd') * (HEAVY.has(b.type) ? this.M(b.p, 't_heavy') : 1); } else sp *= this.cfg.pace || 1; if (q.tech) sp *= P.blds.some(x => x.type === 'datacenter' && x.done >= 1) ? 1.25 : 1;
     b.housed = 0; if (this.cfg.instant && P.human) sp *= 25; if (!P.human) sp *= P.bonus > 1.3 ? 1.2 : 1;
     q.t += DT * sp; if (q.t < q.total) return;
     if (q.u) { if (P.pop + UNITS[q.u].pop > P.cap) { q.t = q.total; return; } b.q.shift(); this.spawn(b, q.u); }
@@ -253,9 +257,9 @@ export class Sim {
     const t = {}; for (const p of this.players) t[p.team] = (t[p.team] || 0) + this.score(p) * (p.alive ? 1 : 0); const best = Object.keys(t).sort((a, b) => t[b] - t[a])[0]; this.win(+best, 'Time is up. Highest score wins'); }
   checkVictory() {
     if (this.arena || this.stand || this.story || this.smash) return; if (this.cfg.first && !this.over) updateFirst(this);
-    if (!this.over && this.cfg.timeLimit && this.tick >= this.cfg.timeLimit * 600) return this.timeUp();
+    if (!this.over && this.cfg.timeLimit && !this.cfg.blitz && this.tick >= this.cfg.timeLimit * 600) return this.timeUp();
     for (const p of this.players) {
-      if (!p.alive) continue; const core = p.blds.some(b => b.type !== 'wall' && b.type !== 'gate' && b.type !== 'farm' && b.type !== 'house'), can = p.units.some(u => UNITS[u.type].worker);
+      if (!p.alive) continue; const core = p.blds.some(b => b.type !== 'wall' && b.type !== 'gate' && b.type !== 'farm' && b.type !== 'house' && b.type !== 'mines'), can = p.units.some(u => UNITS[u.type].worker);
       if (!core && !can) { p.alive = false; this.emit('defeat', { p: p.i }); for (const b of [...p.blds]) this.removeBuilding(b); for (const u of p.units) { u.dead = 1; this.ents.delete(u.id); } p.units = []; }
     }
     if (this.over || this.cfg.victory === 'sandbox' || this.players.length < 2) return;

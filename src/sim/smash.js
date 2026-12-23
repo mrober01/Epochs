@@ -7,7 +7,7 @@ import { setOrder } from './units.js';
 export const SPECIALS = ['tornado', 'dino', 'orbital', 'blackhole', 'nuke'];
 export const TIME = 900, FRENZY = 100, WINDOW = 28; // ticks: length of a round, "everything free" at the end, how long a combo survives
 const PITCH = 5, BONUS = [200, 150, 120, 100, 80, 60]; // one city block, and extra time after city 1, 2, 3...
-const MIX = ['homes', 'homes', 'homes', 'market', 'lab', 'barracks', 'range', 'stable', 'tower', 'storehouse', 'siege', 'farm', 'castle', 'apartments', 'apartments', 'factory', 'coalplant', 'nuclear', 'stadium', 'airbase4', 'solar', 'datacenter', 'vfarm', 'vfarm', 'fusion', 'fabricator', 'uplink', 'horizon', 'park'];
+const MIX = ['homes', 'homes', 'homes', 'market', 'lab', 'barracks', 'range', 'stable', 'tower', 'storehouse', 'siege', 'farm', 'castle', 'apartments', 'apartments', 'factory', 'coalplant', 'nuclear', 'stadium', 'airbase4', 'solar', 'datacenter', 'vfarm', 'vfarm', 'fusion', 'fabricator', 'uplink', 'horizon', 'park', 'mill', 'sawmill', 'bank', 'bank', 'hospital', 'refinery', 'steelworks', 'funfair'];
 
 export function smashCfg(age, biome, seed) {
   return { mode: 'smash', map: 'arena', size: 72, biome, seed, startAge: age, maxAge: 7, startRes: 'normal', reveal: true, victory: 'sandbox', crates: false, popCap: 400, players: [{ human: true, team: 0 }, { team: 1 }, { team: 1 }, { team: 1 }] };

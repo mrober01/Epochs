@@ -48,11 +48,11 @@ function flyPlane(sim, u, d, tx, tz, attack) {
 export function acquire(sim, u, d, R) {
   let best = null, bs = 1e9; if (!d.bldOnly) sim.forNear(u.x, u.z, R, e => { if (!sim.enemy(u.p, e.p)) return; const f = UNITS[e.type]; if (!canHit(d.tg, e)) return; const q = Math.hypot(e.x - u.x, e.z - u.z); if (f.naval && !d.naval && !d.fly && (d.rng < 2 || q > d.rng)) return; if (d.seaOnly && !f.naval) return; if (d.naval && !f.naval && q > d.rng + 1.5) return; if (q > R || (f.stealth && q > 5) || (d.min && q < d.min)) return; const s = q + (f.worker ? 2.5 : 0) + (f.cls === 'bld' ? 5 : 0) + (e.type === 'gate' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
   if (best && !d.bldOnly) return best; if (d.tg === 'a') return null;
-  for (const P of sim.players) { if (P.team === sim.players[u.p].team || !P.alive) continue; for (const b of P.blds) { const q = sim.dist(u, b); if ((d.seaOnly && b.type !== 'dock') || (d.naval && q > d.rng + 1.5)) continue; if (q > R || (d.min && q < d.min)) continue; const s = q + (BUILDINGS[b.type].atk ? 0 : b.type === 'wall' ? 9 : 4); if (s < bs) { bs = s; best = b; } } }
+  for (const P of sim.players) { if (P.team === sim.players[u.p].team || !P.alive) continue; for (const b of P.blds) { if (b.type === 'mines') continue; const q = sim.dist(u, b); if ((d.seaOnly && b.type !== 'dock') || (d.naval && q > d.rng + 1.5)) continue; if (q > R || (d.min && q < d.min)) continue; const s = q + (BUILDINGS[b.type].atk ? 0 : b.type === 'wall' ? 9 : 4); if (s < bs) { bs = s; best = b; } } }
   return best;
 }
 function shoot(sim, u, d, t) {
-  const m = sim.M(u.p, 'a_' + d.cls) * (1 + [0, .12, .25, .4][rankOf(u.kills)]) * (u.aura > sim.tick ? 1.15 : 1) * (u.buff > sim.tick ? 1.5 : 1); fire(sim, u, t, { atk: d.atk * m, dt: d.dt, proj: d.proj, spl: d.spl });
+  const m = sim.M(u.p, 'a_' + d.cls) * (1 + [0, .12, .25, .4][rankOf(u.kills)]) * (u.aura > sim.tick ? 1.15 : 1) * (u.buff > sim.tick ? 1.5 : 1); fire(sim, u, t, { atk: d.atk * m, dt: d.dt, proj: d.proj, spl: d.spl, chain: d.chain, pool: d.pool, pull: d.pull });
   if (d.burst) { u.bu = (u.bu || 0) + 1; if (u.bu < d.burst) { u.cd = .35; return; } u.bu = 0; } u.cd = d.cd;
 }
 // Fight target t. Returns false if t is no longer valid.
@@ -80,7 +80,7 @@ function gather(sim, u, d) {
   if (g === -1) { const n = u.fail > 3 ? null : sim.nearestRes(u.x, u.z, kind, 18, t.id); u.fail = (u.fail || 0) + 2; if (n) { o.id = n.id; o.x = n.x; o.z = n.z; u.path = null; u.pk = ''; } else done(sim, u); return; }
   if (g !== 1) { u.work = 0; return; }
   if (!farm && !u.work) t.g = (t.g || 0) + 1; u.work = farm ? 2 : kind === 'wood' ? 3 : kind === 'food' ? 2 : 4; if (farm) t.w = u.id; u.dir = Math.atan2(t.x - u.x, t.z - u.z) || u.dir;
-  const P = sim.players[u.p], rate = GATHER[kind] * (farm ? .8 : 1) * sim.M(u.p, 'g_' + kind) * sim.M(u.p, 'gather') * (P.human ? 1 : P.bonus || 1) * (1 + P.age * .06);
+  const P = sim.players[u.p], rate = GATHER[kind] * (farm ? t.ml ? 1.08 : .8 : 1) * sim.M(u.p, 'g_' + kind) * sim.M(u.p, 'gather') * (P.human ? 1 : P.bonus || 1) * (1 + P.age * .06);
   const a = Math.min(rate * DT, cap - c.n, farm ? 1e9 : t.n); c.n += a; if (!farm) { t.n -= a; if (t.n <= .01) sim.removeRes(t); }
   if (c.n >= cap - .01) { u.back = 1; u.work = 0; if (!farm && t.g) t.g--; }
 }

@@ -24,6 +24,7 @@ export function review(sim, p) { // { n: what happened, t: what to try } or null
   if (!P.auto.workers && share('idle') > .3) return { n: 'Your villagers stood around for much of the match.', t: 'Press 👷 to find them, or let 🤖 Autopilot keep them busy.' };
   if (share('full') > .35) return { n: 'You often had no room for more people.', t: 'Build a House before the 👥 number turns red.' };
   let big = null; for (const k of ['food', 'wood', 'gold', 'stone']) if (P.res[k] > 1500 * (1 + P.age * .5) && (!big || P.res[k] > P.res[big])) big = k; if (big) return { n: `You had ${Math.round(P.res[big] / 100) * 100} ${RES_INFO[big].n.toLowerCase()} left unspent.`, t: 'Keep your Barracks busy all the time. Resources only help once you spend them.' };
+  if (sim.cfg.blitz) return { n: 'They scored more points.', t: 'Send everyone together and go for buildings: each one is worth a hundred soldiers. Fresh troops arrive every 25 seconds, so keep attacking.' };
   if (o && /^Time is up/.test(o.how)) return { n: 'Time ran out while they had the higher score.', t: 'Attack earlier. Every enemy you beat and every building you take adds to your score.' };
   return { n: 'Their army was stronger at the end.', t: 'Attack with everyone at once instead of in small groups, and mix archers with foot soldiers.' };
 }

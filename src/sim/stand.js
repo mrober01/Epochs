@@ -82,7 +82,7 @@ export function standCmd(sim, p, c) {
 }
 export function updateStand(sim) { // every 5 ticks
   const A = sim.stand, P = sim.players[0]; if (!A || A.phase === 'lost') return;
-  if (!P.blds.some(b => b.type === 'tc')) { A.phase = 'lost'; A.picks = null; const won = sim.over; sim.emit('slost', { w: A.wave }); if (!won) sim.win(sim.players[1].team, `Your Town Center fell in wave ${A.wave}`); return; }
+  if (!P.blds.some(b => b.type === 'tc' && b.done >= 1)) { A.phase = 'lost'; A.picks = null; const won = sim.over; sim.emit('slost', { w: A.wave }); if (!won) sim.win(sim.players[1].team, `Your Town Center fell in wave ${A.wave}`); return; }
   A.t += A.phase === 'calm' ? -5 : 5; if (A.phase === 'calm') { if (A.t <= 0 && !A.picks) spawnWave(sim); return; }
   if (sim.cfg.twist === 'sky' && A.t % 130 === 0) { const h = P.home, a = sim.rnd() * 6.283, d = 9 + sim.rnd() * 13, x = Math.max(3, Math.min(sim.N - 3, h.x + Math.cos(a) * d)), z = Math.max(3, Math.min(sim.N - 3, h.z + Math.sin(a) * d)); sim.strikes.push({ k: 'barrage', p: -1, x, z, t: 0, dur: 4, sx: x + 25, sz: z + 25, dmg: 30 + 40 * P.age, chk: 1 }); }
   A.left = 0; for (const u of sim.units) if (u.p === 1 && !u.dead) A.left++; if (A.t % 20 === 0) march(sim); if (A.left && A.t < LIMIT) return;

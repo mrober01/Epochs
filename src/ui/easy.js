@@ -16,7 +16,7 @@ export class Easy {
   }
 
   bind() { // drag a troop bar button or a squad tag onto the map
-    const G = this.G; let d = null; document.getElementById('ui').addEventListener('pointerdown', e => { const b = e.target.closest('[data-tr],[data-sq]'); d = b && G.playing && G.me >= 0 && e.button === 0 && G.settings.pull !== false && b.dataset.tr !== 'defend' && !G.ghost && !G.aim ? { b, id: e.pointerId, x: e.clientX, y: e.clientY } : null; }, true);
+    const G = this.G; addEventListener('pointerdown', e => { this.mouse = e.pointerType === 'mouse'; }, true); let d = null; document.getElementById('ui').addEventListener('pointerdown', e => { const b = e.target.closest('[data-tr],[data-sq]'); d = b && G.playing && G.me >= 0 && e.button === 0 && G.settings.pull !== false && b.dataset.tr !== 'defend' && !G.ghost && !G.aim ? { b, id: e.pointerId, x: e.clientX, y: e.clientY } : null; }, true);
     addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id) return; if (d.on) return this.move(e.clientX, e.clientY); const dx = e.clientX - d.x, dy = e.clientY - d.y, t = d.b.dataset; if (Math.hypot(dx, dy) < 14 || (t.tr && e.pointerType !== 'mouse' && -dy < 10 && !G.ui.troops.bar.classList.contains('fits'))) return; const l = t.tr ? G.ui.troops.list(t.tr) : (G.ui.troops.tags[+t.sq]?._c?.l || []); if (!this.begin(l, e.clientX, e.clientY, true)) { d = null; return; } d.on = 1; try { G.canvas.setPointerCapture(e.pointerId); } catch {} });
     addEventListener('pointerup', e => { if (d && e.pointerId === d.id) { if (d.on) this.end(e.clientX, e.clientY); d = null; } }); addEventListener('pointercancel', e => { if (d && e.pointerId === d.id) { if (d.on) this.stop(); d = null; } });
   }
@@ -27,7 +27,7 @@ export class Easy {
     if (G.sel.has(u.id)) return G.myUnits(); if (mouse && !G.simple && !G.coach.on) return null; // with a mouse, dragging from the ground or an unselected unit draws a box
     const d = UNITS[u.type]; if (d.worker || d.fisher || u.type === 'scout') return [u]; return soldiers(G.P).filter(q => !UNITS[q.type].naval === !d.naval && Math.hypot(q.x - u.x, q.z - u.z) < 5.5); // a soldier brings the squad around them
   }
-  begin(us, x, y, bar) { const G = this.G; us = us.filter(u => !u.dead); if (!us.length) return false; this.shut(); G.select(us.map(u => u.id)); G.sound('select'); if (navigator.vibrate) navigator.vibrate(12); G.ui.el.classList.add('pulling'); this.pull = { ids: us.map(u => u.id), x, y, free: !bar && !this.edge(x, y) }; this.move(x, y); return true; }
+  begin(us, x, y, bar) { const G = this.G; us = us.filter(u => !u.dead); if (!us.length) return false; this.shut(); const was = [...G.sel]; G.select(us.map(u => u.id)); G.sound('select'); if (navigator.vibrate) navigator.vibrate(12); G.ui.el.classList.add('pulling'); this.pull = { was, ids: us.map(u => u.id), x, y, free: !bar && !this.edge(x, y) }; this.move(x, y); return true; }
   units() { const S = this.G.sim; return this.pull.ids.map(i => S.ents.get(i)).filter(u => u && !u.dead && u.k === 'u'); }
   edge(x, y) { const w = innerWidth, h = innerHeight - (this.G.ui.sh || 0); if (y > h) return [0, 0]; /* over the troop bar: letting go cancels */ const dx = x < EDGE ? 1 - x / EDGE : x > w - EDGE ? -(1 - (w - x) / EDGE) : 0, dy = y < EDGE ? 1 - y / EDGE : y > h - EDGE ? -(1 - (h - y) / EDGE) : 0; return dx || dy ? [dx, dy] : null; }
   move(x, y) { const p = this.pull; if (!p) return; p.x = x; p.y = y; if (!p.free && !this.edge(x, y)) p.free = true; }
@@ -42,7 +42,8 @@ export class Easy {
     return ['🚩 Go here' + all, '#7dff9a'];
   }
   end(x, y) {
-    const G = this.G, p = this.pull; if (!p) return; const us = this.units(), w = this.where(x, y); this.stop(); if (!us.length) return; if (!w) return G.sound('click');
+    const G = this.G, p = this.pull; if (!p) return; const us = this.units(), w = this.where(x, y); this.stop(); if (!us.length) return; if (!w) { G.select(p.was); return G.sound('click'); }
+    if (!this.mouse || G.simple) G.sel.clear(); // sent and done: the next tap must not redirect them. With a mouse in Full they stay selected, as experienced players expect
     const e = w.e, busy = e && (e.k === 'r' ? us.some(u => e.type === 'fish' ? UNITS[u.type].fisher : UNITS[u.type].worker) : true); const foe = e && e.k !== 'r' && G.sim.enemy(G.me, e.p); if (busy && G.order(e, w.g, false, us, false)) { if (foe) { const ids = us.filter(u => !UNITS[u.type].worker && !UNITS[u.type].fisher).map(u => u.id); if (ids.length) G.cmd({ c: 'amove', ids, x: e.x, z: e.z, q: true }); } return; } // when that one falls, deal with whatever stands next to it
     const sol = us.filter(u => !UNITS[u.type].worker && !UNITS[u.type].fisher).map(u => u.id), civ = us.map(u => u.id).filter(i => !sol.includes(i)); if (sol.length) G.cmd({ c: 'amove', ids: sol, x: w.g.x, z: w.g.z }); if (civ.length) G.cmd({ c: 'move', ids: civ, x: w.g.x, z: w.g.z }); G.ping(w.g.x, w.g.z); G.sound('order');
   }

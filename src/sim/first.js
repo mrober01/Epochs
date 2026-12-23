@@ -16,7 +16,7 @@ export function startFirst(sim) {
   build(sim, 1, 'house', e.x - 6, e.z); build(sim, 1, 'barracks', e.x + 7, e.z); const tc = b.blds.find(q => q.type === 'tc'); tc.hp = tc.mhp = Math.round(tc.mhp * .11); b.units.filter(u => UNITS[u.type].worker).slice(3).forEach(u => { u.dead = 1; sim.ents.delete(u.id); }); b.units = b.units.filter(u => !u.dead); sim.units = sim.units.filter(u => !u.dead); put(sim, 1, { militia: 5 }, e.x, e.z + 4);
 }
 export function updateFirst(sim) {
-  if (sim.over) return; const [a, b] = sim.players, tc = P => P.blds.some(q => q.type === 'tc');
+  if (sim.over) return; const [a, b] = sim.players, tc = P => P.blds.some(q => q.type === 'tc' && q.done >= 1);
   b.res.food = 0; // no new villagers: an army that has won would chase them forever
   if (sim.tick === RAID) { const h = a.home, e = b.home, d = Math.hypot(h.x - e.x, h.z - e.z), k = Math.min(1, 22 / d); put(sim, 1, { militia: 3 }, h.x + (e.x - h.x) * k, h.z + (e.z - h.z) * k, { t: 'amove', x: h.x, z: h.z }); }
   if (sim.tick > 300 && sim.tick % HELP === 0 && soldiersOf(a) < 4) { const h = a.home; put(sim, 0, { swordsman: 6, archer: 4 }, h.x, h.z + 6); sim.emit('fhelp', { x: h.x, z: h.z + 6 }); } // lost everyone? Nobody should sit and wait in their first battle

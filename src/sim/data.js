@@ -31,12 +31,14 @@ export const DMG = {
   bomb:   { inf: 1.2, cav: 1.2, siege: 1.3, veh: 1.1, ship: 1.4, air: 0,   bld: 1.8 },
   energy: { inf: 1.2, cav: 1.2, siege: 1.1, veh: 1.2, ship: 1.2, air: 1.2, bld: .9 },
   torpedo:{ inf: 0,   cav: 0,   siege: 0,   veh: 0,   ship: 2.2, air: 0,  bld: 1.2 },
+  fire:   { inf: 1.4, cav: 1.4, siege: 1.5, veh: .35, ship: .9, air: 0,  bld: 1.1 }, // and keeps burning, see elements.js
+  shock:  { inf: 1,   cav: 1,   siege: 1.2, veh: 1.7, ship: 1.5, air: 1.2, bld: .5 }, // jumps to others close by
   nuke:   { inf: 1,   cav: 1,   siege: 1,   veh: 1, ship: 1,   air: .8,  bld: 1 },
 };
 
 // n name, age, from building, cost, time (s), pop, hp, atk, dt damage type, cls armour class, arm armour,
 // rng range (tiles; <1 = melee), min minimum range, cd seconds between attacks, spd tiles/s, los sight,
-// proj projectile kind, spl splash radius, tg targets g|a|b (ground/air/both), fly hover|plane, tur turret, r radius
+// proj projectile kind, spl splash radius, chain jumps to this many more, pool leaves burning ground (s), pull drags together (tiles), tg targets g|a|b (ground/air/both), fly hover|plane, tur turret, r radius
 export const UNITS = {
   villager:   { n: 'Villager', age: 0, from: 'tc', cost: { food: 50 }, time: 9, pop: 1, hp: 40, atk: 3, dt: 'melee', cls: 'inf', arm: 0, rng: .4, cd: 1.5, spd: 1.7, los: 6, tg: 'g', r: .25, worker: 1, d: 'Gathers, builds and repairs. Becomes a robot in later ages.' },
   // --- Barracks
@@ -47,19 +49,24 @@ export const UNITS = {
   rifleman:   { n: 'Rifleman', age: 3, from: 'barracks', cost: { food: 70, gold: 40 }, time: 10, pop: 1, hp: 110, atk: 20, dt: 'bullet', cls: 'inf', arm: 2, rng: 7, cd: 1.5, spd: 1.7, los: 9, tg: 'b', proj: 'bullet', r: .28, d: 'Trench-hardened infantry.' },
   commando:   { n: 'Commando', age: 4, from: 'barracks', cost: { food: 80, gold: 60 }, time: 10, pop: 1, hp: 150, atk: 13, dt: 'bullet', cls: 'inf', arm: 4, rng: 7, cd: .45, spd: 1.9, los: 10, tg: 'b', proj: 'bullet', r: .28, d: 'Automatic fire, fast on foot.' },
   rocketeer:  { n: 'Rocket Trooper', age: 4, from: 'barracks', cost: { food: 70, gold: 60, oil: 10 }, time: 12, pop: 1, hp: 130, atk: 60, dt: 'missile', cls: 'inf', arm: 3, rng: 8, cd: 3, spd: 1.6, los: 10, tg: 'b', proj: 'rocket', spl: .7, r: .28, d: 'Kills tanks and aircraft.' },
+  flamer:     { n: 'Flamethrower', age: 3, from: 'barracks', cost: { food: 80, gold: 50, oil: 15 }, time: 12, pop: 1, hp: 155, atk: 8, dt: 'fire', cls: 'inf', arm: 3, rng: 3.2, cd: .3, spd: 1.65, los: 8, tg: 'g', proj: 'flame', spl: .8, r: .3, d: 'Short reach, but whole groups and buildings catch fire.' },
   powerarmor: { n: 'Power Armor', age: 6, from: 'barracks', cost: { food: 120, gold: 130, uran: 5 }, time: 14, pop: 2, hp: 420, atk: 34, dt: 'energy', cls: 'inf', arm: 9, rng: 7.5, cd: .6, spd: 2, los: 11, tg: 'b', proj: 'plasma', r: .36, d: 'Fusion-powered exo-suit.' },
   phase:      { n: 'Phase Trooper', age: 7, from: 'barracks', cost: { food: 150, gold: 200, uran: 15 }, time: 15, pop: 2, hp: 480, atk: 90, dt: 'energy', cls: 'inf', arm: 12, rng: 8, cd: 1, spd: 2.8, los: 12, tg: 'b', proj: 'beam', regen: 8, r: .34, d: 'Half here, half elsewhere. Self-repairing.' },
   // --- Archery / Firing range
   archer:     { n: 'Archer', age: 0, from: 'range', cost: { food: 25, wood: 45 }, time: 10, pop: 1, hp: 38, atk: 6, dt: 'pierce', cls: 'inf', arm: 0, rng: 5.5, cd: 1.7, spd: 1.6, los: 8, tg: 'b', proj: 'arrow', r: .26, d: 'Ranged support.' },
   crossbow:   { n: 'Crossbowman', age: 1, from: 'range', cost: { food: 35, wood: 40, gold: 25 }, time: 11, pop: 1, hp: 55, atk: 13, dt: 'pierce', cls: 'inf', arm: 1, rng: 6.5, cd: 2, spd: 1.55, los: 9, tg: 'b', proj: 'arrow', r: .27, d: 'Armour-piercing bolts.' },
+  firearcher: { n: 'Fire Archer', age: 1, from: 'range', cost: { food: 30, wood: 60, gold: 20 }, time: 12, pop: 1, hp: 48, atk: 6, dt: 'fire', cls: 'inf', arm: 0, rng: 6, cd: 2.4, spd: 1.6, los: 8, tg: 'g', proj: 'farrow', r: .26, d: 'Burning arrows. Great against buildings and siege engines.' },
   grenadier:  { n: 'Grenadier', age: 2, from: 'range', cost: { food: 60, gold: 45 }, time: 12, pop: 1, hp: 95, atk: 26, dt: 'shell', cls: 'inf', arm: 1, rng: 4.5, cd: 2.6, spd: 1.55, los: 8, tg: 'g', proj: 'bomb', spl: 1.3, r: .28, d: 'Lobs explosives at groups.' },
   gunner:     { n: 'Machine Gunner', age: 3, from: 'range', cost: { food: 70, gold: 65 }, time: 13, pop: 1, hp: 115, atk: 9, dt: 'bullet', cls: 'inf', arm: 2, rng: 7, cd: .28, spd: 1.35, los: 9, tg: 'b', proj: 'bullet', r: .3, d: 'Shreds infantry and biplanes.' },
   sniper:     { n: 'Sniper', age: 4, from: 'range', cost: { food: 80, gold: 100 }, time: 15, pop: 1, hp: 85, atk: 110, dt: 'bullet', cls: 'inf', arm: 1, rng: 12, cd: 3.6, spd: 1.7, los: 14, tg: 'g', proj: 'bullet', r: .26, d: 'Extreme range, single shot.' },
+  tesla:      { n: 'Tesla Trooper', age: 5, from: 'range', cost: { food: 90, gold: 110, oil: 15 }, time: 14, pop: 1, hp: 230, atk: 50, dt: 'shock', cls: 'inf', arm: 5, rng: 5.5, cd: 1.5, spd: 1.75, los: 11, tg: 'b', proj: 'arc', chain: 3, r: .3, d: 'Lightning that jumps from one enemy to the next. Fries machines.' },
   // --- Stable / Motor pool
   scout:      { n: 'Scout', age: 0, from: 'stable', cost: { food: 80 }, time: 9, pop: 1, hp: 70, atk: 5, dt: 'melee', cls: 'cav', arm: 0, rng: .5, cd: 1.5, spd: 3.2, los: 10, tg: 'g', r: .4, d: 'Fast eyes. Try Auto-Explore.' },
   knight:     { n: 'Knight', age: 1, from: 'stable', cost: { food: 70, gold: 65 }, time: 14, pop: 1, hp: 150, atk: 16, dt: 'melee', cls: 'cav', arm: 3, rng: .6, cd: 1.4, spd: 2.7, los: 8, tg: 'g', r: .42, d: 'Heavy cavalry in full plate.' },
   cuirassier: { n: 'Cuirassier', age: 2, from: 'stable', cost: { food: 80, gold: 80 }, time: 14, pop: 1, hp: 190, atk: 24, dt: 'melee', cls: 'cav', arm: 4, rng: .6, cd: 1.3, spd: 2.9, los: 9, tg: 'g', r: .42, d: 'Sabre and breastplate.' },
   armoredcar: { n: 'Armored Car', age: 3, from: 'stable', cost: { gold: 90, oil: 20 }, time: 14, pop: 2, hp: 280, atk: 10, dt: 'bullet', cls: 'veh', arm: 5, rng: 6.5, cd: .3, spd: 3.4, los: 11, tg: 'b', proj: 'bullet', tur: 1, r: .5, d: 'Fast raider.' },
+  buggy:      { n: 'Attack Buggy', age: 4, from: 'stable', cost: { gold: 120, oil: 25 }, time: 12, pop: 2, hp: 360, atk: 13, dt: 'bullet', cls: 'veh', arm: 5, rng: 7, cd: .28, spd: 4.4, los: 12, tg: 'b', proj: 'bullet', tur: 1, r: .5, d: 'Hit, run, and hit again.' },
+  robowolf:   { n: 'Robot Wolf', age: 5, from: 'stable', cost: { gold: 100, oil: 10 }, time: 9, pop: 1, hp: 390, atk: 44, dt: 'melee', cls: 'veh', arm: 7, rng: .6, cd: .8, spd: 4.6, los: 12, tg: 'g', regen: 3, r: .4, d: 'Hunts in packs. Very fast, steel teeth.' },
   hoverbike:  { n: 'Hoverbike', age: 6, from: 'stable', cost: { gold: 150, oil: 20 }, time: 12, pop: 2, hp: 420, atk: 32, dt: 'energy', cls: 'veh', arm: 6, rng: 6.5, cd: .5, spd: 5, los: 13, tg: 'b', proj: 'plasma', r: .45, d: 'Blistering anti-grav raider.' },
   // --- Heroes: trained at the Castle, one alive at a time. last = final age they are offered. abil = key of ABILITIES
   king:       { n: 'Warrior King', age: 1, last: 2, from: 'castle', cost: { food: 300, gold: 250 }, time: 25, pop: 3, hp: 700, atk: 38, dt: 'melee', cls: 'cav', arm: 6, rng: .7, cd: 1.1, spd: 2.7, los: 11, tg: 'g', regen: 4, hero: 1, abil: 'rally', r: .45, d: 'Hero. Nearby troops hit 15% harder. Ability: Battle Cry.' },
@@ -71,7 +78,9 @@ export const UNITS = {
   cannon:     { n: 'Cannon', age: 2, from: 'siege', cost: { wood: 150, gold: 160 }, time: 20, pop: 3, hp: 200, atk: 85, dt: 'siege', cls: 'siege', arm: 2, rng: 10, min: 2, cd: 4.2, spd: 1.1, los: 10, tg: 'g', proj: 'ball', spl: 1.2, r: .6, d: 'Knocks on castle walls.' },
   howitzer:   { n: 'Howitzer', age: 3, from: 'siege', cost: { gold: 200, oil: 30 }, time: 22, pop: 3, hp: 260, atk: 115, dt: 'siege', cls: 'siege', arm: 3, rng: 15, min: 4, cd: 4.5, spd: 1.2, los: 10, tg: 'g', proj: 'shell', spl: 1.8, r: .65, d: 'Long-range artillery.' },
   mlrs:       { n: 'Rocket Artillery', age: 4, from: 'siege', cost: { gold: 260, oil: 70 }, time: 24, pop: 3, hp: 380, atk: 70, dt: 'bomb', cls: 'siege', arm: 4, rng: 17, min: 5, cd: 6, burst: 4, spd: 2, los: 11, tg: 'g', proj: 'rocket', spl: 1.8, tur: 1, r: .7, d: 'Salvos that saturate an area.' },
+  firestorm:  { n: 'Firestorm Launcher', age: 5, from: 'siege', cost: { gold: 300, oil: 100 }, time: 24, pop: 3, hp: 460, atk: 55, dt: 'fire', cls: 'siege', arm: 5, rng: 16, min: 4, cd: 6.5, burst: 3, spd: 2, los: 11, tg: 'g', proj: 'firerocket', spl: 2, pool: 5, tur: 1, r: .7, d: 'Rockets that leave the ground on fire.' },
   railgun:    { n: 'Railgun', age: 6, from: 'siege', cost: { gold: 420, uran: 30 }, time: 26, pop: 4, hp: 650, atk: 520, dt: 'shell', cls: 'siege', arm: 8, rng: 19, min: 3, cd: 6, spd: 1.8, los: 14, tg: 'g', proj: 'rail', tur: 1, r: .8, d: 'Hypersonic slug through anything.' },
+  voidcannon: { n: 'Void Cannon', age: 7, from: 'siege', cost: { gold: 750, uran: 90 }, time: 32, pop: 6, hp: 1000, atk: 460, dt: 'bomb', cls: 'siege', arm: 12, rng: 18, min: 4, cd: 6, spd: 1.8, los: 15, tg: 'g', proj: 'void', spl: 2.6, pull: 5, tur: 1, r: .85, d: 'Fires tiny black holes that drag enemies together.' },
   // --- Factory
   landship:   { n: 'Landship Mk I', age: 3, from: 'factory', cost: { gold: 160, oil: 40 }, time: 20, pop: 3, hp: 620, atk: 42, dt: 'shell', cls: 'veh', arm: 9, rng: 6, cd: 2.2, spd: 1.2, los: 9, tg: 'g', proj: 'shell', spl: .7, r: .75, d: 'Slow rolling fortress.' },
   tank:       { n: 'Battle Tank', age: 4, from: 'factory', cost: { gold: 220, oil: 60 }, time: 18, pop: 3, hp: 950, atk: 90, dt: 'shell', cls: 'veh', arm: 13, rng: 8, cd: 2.2, spd: 2.3, los: 10, tg: 'g', proj: 'shell', spl: .8, tur: 1, r: .75, d: 'Backbone of modern war.' },
@@ -108,10 +117,17 @@ export const BUILDINGS = {
   farm:      { n: 'Farm', age: 0, s: 3, cost: { wood: 60 }, time: 8, hp: 200, arm: 0, los: 2, walk: 1, cat: 'eco', d: 'Endless food for one villager.' },
   market:    { n: 'Market', age: 1, s: 3, cost: { wood: 150 }, time: 20, hp: 900, arm: 1, los: 5, gen: { gold: .5 }, cat: 'eco', d: 'Exchange resources. Trickles gold.' },
   lab:       { n: 'University', age: 1, s: 3, cost: { wood: 180, stone: 50 }, time: 25, hp: 1100, arm: 2, los: 6, cat: 'eco', d: 'Research technologies.' },
+  mill:      { n: 'Mill', age: 1, s: 2, cost: { wood: 120, stone: 30 }, time: 14, hp: 700, arm: 1, los: 6, near: 9, cat: 'eco', d: 'Farms within 9 tiles give 35% more food.' },
+  sawmill:   { n: 'Sawmill', age: 1, s: 3, cost: { wood: 160, gold: 40 }, time: 16, hp: 900, arm: 1, los: 5, drop: 1, boost: { g_wood: 1.25 }, cat: 'eco', d: 'All wood cutting +25%, and a drop-off point. One is enough.' },
+  hospital:  { n: 'Hospital', age: 1, s: 3, cost: { wood: 150, stone: 80 }, time: 18, hp: 1000, arm: 1, los: 7, heal: 10, cat: 'eco', d: 'Heals soldiers, riders and villagers within 10 tiles.' },
+  bank:      { n: 'Bank', age: 2, s: 2, cost: { wood: 120, stone: 150, gold: 100 }, time: 20, hp: 1300, arm: 4, los: 5, gen: { gold: .7 }, interest: 1, cat: 'eco', d: 'Makes gold, and pays interest: the more gold you save, the more you get.' },
+  refinery:  { n: 'Oil Refinery', age: 3, s: 3, cost: { wood: 120, stone: 80, gold: 150 }, time: 20, hp: 1100, arm: 3, los: 5, pw: -12, gen: { oil: .5 }, boost: { gen_oil: 1.5 }, cat: 'eco', d: 'All oil +50%. One is enough.' },
+  steelworks:{ n: 'Steelworks', age: 3, s: 4, cost: { wood: 150, stone: 200, gold: 200 }, time: 28, hp: 1900, arm: 5, los: 6, pw: -20, boost: { t_heavy: 1.35, a_veh: 1.1, a_siege: 1.1, a_ship: 1.1 }, cat: 'eco', d: 'Vehicles, siege, ships and aircraft build 35% faster; the first three also hit 10% harder. One is enough.' },
   oilwell:   { n: 'Oil Well', age: 3, s: 2, cost: { wood: 120, gold: 60 }, time: 14, hp: 700, arm: 2, los: 5, on: 'oil', gen: { oil: 1.2 }, cat: 'eco', d: 'Build on an oil seep.' },
   umine:     { n: 'Uranium Mine', age: 4, s: 2, cost: { gold: 200, wood: 100 }, time: 18, hp: 900, arm: 3, los: 5, on: 'uran', gen: { uran: .8 }, pw: -10, cat: 'eco', d: 'Build on a glowing deposit.' },
   coalplant: { n: 'Coal Plant', age: 3, s: 3, cost: { wood: 150, stone: 100, gold: 80 }, time: 20, hp: 1100, arm: 3, los: 5, pw: 60, cat: 'power', d: '+60 power. Smoky.' },
   nuclear:   { n: 'Nuclear Plant', age: 4, s: 4, cost: { stone: 250, gold: 350, uran: 30 }, time: 35, hp: 1800, arm: 6, los: 6, pw: 220, melt: 1, cat: 'power', d: '+220 power. Do NOT let it get destroyed.' },
+  windturbine:{ n: 'Wind Turbine', age: 4, s: 1, cost: { gold: 80, stone: 40 }, time: 9, hp: 450, arm: 2, los: 5, pw: 28, cat: 'power', d: '+28 clean power on a single tile.' },
   solar:     { n: 'Solar Array', age: 5, s: 3, cost: { gold: 160 }, time: 14, hp: 500, arm: 1, los: 4, pw: 70, cat: 'power', d: '+70 clean power.' },
   fusion:    { n: 'Fusion Reactor', age: 6, s: 4, cost: { stone: 300, gold: 700, uran: 60 }, time: 40, hp: 2600, arm: 9, los: 7, pw: 600, cat: 'power', d: '+600 power. A bottled star.' },
   vfarm:     { n: 'Vertical Farm', age: 5, s: 2, cost: { wood: 150, gold: 150 }, time: 16, hp: 900, arm: 2, los: 5, pw: -15, gen: { food: 3 }, cat: 'eco', d: 'Automated food, no villagers.' },
@@ -128,15 +144,18 @@ export const BUILDINGS = {
   dock:      { n: 'Dock', age: 0, s: 3, cost: { wood: 150 }, time: 20, hp: 1400, arm: 3, los: 8, shore: 1, drop: 1, cat: 'mil', d: 'Place on the shoreline. Fishing boats and warships.' },
 
   park:      { n: 'Park', age: 0, s: 2, cost: { wood: 60 }, time: 8, hp: 200, arm: 0, los: 4, city: 1, cat: 'city', d: 'Trees, benches and a fountain. Makes 90 people happy.' },
+  funfair:   { n: 'Fairground', age: 2, s: 4, cost: { wood: 200, stone: 100, gold: 200 }, time: 24, hp: 900, arm: 1, los: 7, city: 1, cat: 'city', d: 'Ferris wheel, carousel and stalls. Entertains 400 people.' },
   apartments:{ n: 'Apartments', age: 3, s: 3, cost: { stone: 150, gold: 150 }, time: 22, hp: 1200, arm: 2, los: 5, pop: 20, city: 1, pw: -6, cat: 'city', d: 'Home to as many people as five houses.' },
   stadium:   { n: 'Stadium', age: 3, s: 4, cost: { stone: 300, gold: 400 }, time: 35, hp: 1800, arm: 3, los: 7, city: 1, pw: -12, cat: 'city', d: 'Match day! Entertains 900 people.' },
 
   wall:      { n: 'Wall', age: 0, s: 1, cost: { stone: 4 }, time: 3, hp: 700, arm: 6, los: 2, wall: 1, cat: 'def', d: 'Drag to draw a line of walls.' },
   gate:      { n: 'Gate', age: 0, s: 1, cost: { stone: 20 }, time: 5, hp: 900, arm: 6, los: 3, wall: 1, gate: 1, cat: 'def', d: 'Lets friends through.' },
   tower:     { n: 'Watch Tower', age: 0, s: 1, cost: { wood: 40, stone: 90 }, time: 18, hp: 900, arm: 5, los: 11, atk: 10, dt: 'pierce', rng: 8.5, cd: 1.3, tg: 'b', proj: 'arrow', ageAtk: 1, cat: 'def', d: 'Guards an area; its weapon modernizes each age.' },
+  mines:     { n: 'Minefield', age: 2, s: 2, cost: { wood: 30, gold: 50 }, time: 6, hp: 150, arm: 0, los: 2, walk: 1, mine: 4, cat: 'def', d: 'Four mines. They go off when enemies walk over them.' },
   castle:    { n: 'Castle', age: 1, s: 4, cost: { stone: 450, wood: 100 }, time: 60, hp: 5200, arm: 10, pop: 15, los: 13, atk: 22, dt: 'pierce', rng: 10, cd: .7, tg: 'b', proj: 'arrow', ageAtk: 1, cat: 'def', d: 'Mighty stronghold.' },
   sam:       { n: 'SAM Site', age: 4, s: 2, cost: { gold: 180, stone: 80 }, time: 18, hp: 1100, arm: 6, los: 14, pw: -10, atk: 75, dt: 'missile', rng: 13, cd: 1.2, tg: 'a', proj: 'rocket', spl: 1.2, cat: 'def', d: 'Surface-to-air missiles.' },
   abm:       { n: 'Missile Defense', age: 5, s: 2, cost: { gold: 400, stone: 100 }, time: 25, hp: 1200, arm: 7, los: 12, pw: -40, abm: 22, cat: 'def', d: 'Intercepts nuclear missiles within 22 tiles.' },
+  teslatower:{ n: 'Tesla Tower', age: 4, s: 1, cost: { gold: 190, stone: 70 }, time: 18, hp: 1500, arm: 9, los: 12, pw: -20, atk: 75, dt: 'shock', rng: 8, cd: 1.5, tg: 'b', proj: 'arc', chain: 4, cat: 'def', d: 'Lightning that jumps between up to five enemies.' },
   lasertower:{ n: 'Laser Turret', age: 6, s: 1, cost: { gold: 260, stone: 80 }, time: 18, hp: 2200, arm: 12, los: 14, pw: -30, atk: 120, dt: 'energy', rng: 12, cd: .8, tg: 'b', proj: 'beam', cat: 'def', d: 'Light-speed defense.' },
   shieldgen: { n: 'Shield Generator', age: 6, s: 2, cost: { gold: 500, uran: 40 }, time: 28, hp: 1500, arm: 8, los: 8, pw: -80, shield: 9, shp: 6000, cat: 'def', d: 'Energy dome that absorbs damage.' },
 
@@ -148,7 +167,7 @@ export const BUILDINGS = {
   ark:       { n: 'Interstellar Ark', age: 7, s: 5, cost: { gold: 4000, oil: 1500, uran: 1000 }, time: 240, hp: 8000, arm: 12, los: 14, pw: -150, ark: 1, cat: 'super', d: 'Finish it to leave Earth and win.' },
 };
 export const HOUSE_POP = [8, 8, 10, 12, 15, 18, 22, 26];
-export const ICON = { tc: '🏛️', house: '🏠', storehouse: '📦', farm: '🌾', market: '⚖️', lab: '🔬', oilwell: '🛢️', umine: '⛏️', coalplant: '🏭', nuclear: '☢️', solar: '🔆', fusion: '⚛️', vfarm: '🥬', datacenter: '💾', fabricator: '🧬', barracks: '⚔️', range: '🏹', stable: '🐎', siege: '💣', factory: '🚙', airbase: '✈️', dock: '⚓', castle: '🏰', tower: '🗼', sam: '🚀', lasertower: '🔦', shieldgen: '🛡️', abm: '📡', silo: '☢️', empgen: '🌩️', uplink: '🛰️', horizon: '🌀', wonder: '🏆', ark: '🛸', gate: '🚪', wall: '🧱', park: '🌳', apartments: '🏢', stadium: '🏟️' };
+export const ICON = { tc: '🏛️', house: '🏠', storehouse: '📦', farm: '🌾', market: '⚖️', lab: '🔬', oilwell: '🛢️', umine: '⛏️', coalplant: '🏭', nuclear: '☢️', solar: '🔆', fusion: '⚛️', vfarm: '🥬', datacenter: '💾', fabricator: '🧬', barracks: '⚔️', range: '🏹', stable: '🐎', siege: '💣', factory: '🚙', airbase: '✈️', dock: '⚓', castle: '🏰', tower: '🗼', sam: '🚀', lasertower: '🔦', shieldgen: '🛡️', abm: '📡', silo: '☢️', empgen: '🌩️', uplink: '🛰️', horizon: '🌀', wonder: '🏆', ark: '🛸', gate: '🚪', wall: '🧱', park: '🌳', apartments: '🏢', stadium: '🏟️', mill: '🥖', sawmill: '🪚', hospital: '🏥', bank: '🏦', refinery: '⛽', steelworks: '🔩', windturbine: '💨', funfair: '🎡', mines: '🧨', teslatower: '⚡' };
 export const CATS = { city: ['🏙️', 'City'], eco: ['🌾', 'Economy'], power: ['⚡', 'Power'], mil: ['⚔️', 'Military'], def: ['🛡️', 'Defense'], super: ['☢️', 'Super'] };
 
 // Age-scaling for towers / castles / town centers

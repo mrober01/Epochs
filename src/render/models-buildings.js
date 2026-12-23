@@ -4,6 +4,8 @@ import { CITY } from './models-city.js';
 import { dock } from './models-sea.js';
 import { leaves, leafShell } from './foliage.js';
 import { MODERN } from './models-modern.js';
+import { INDUSTRY } from './models-industry.js';
+import { HOMES } from './models-homes.js';
 import { Kit, M, A } from './kit.js';
 import { BUILDINGS } from '../sim/data.js';
 export const tierOf = age => [0, 1, 1, 2, 3, 3, 4, 4][age];
@@ -111,8 +113,9 @@ import * as THREE from 'three';
 let _dish; function dishGeo() { return _dish || (_dish = (() => { const a = new THREE.SphereGeometry(1, 20, 5, 0, 6.2832, 2.25, .9).toNonIndexed(), p = a.attributes.position, n = p.count, P = [], N = []; const nn = a.attributes.normal; for (let i = 0; i < n; i++) { P.push(p.getX(i), p.getY(i) + 1, p.getZ(i)); N.push(nn.getX(i), nn.getY(i), nn.getZ(i)); } for (let i = 0; i < n; i++) { const k = i - i % 3 + (2 - i % 3); P.push(p.getX(k) * .98, p.getY(k) * .98 + 1, p.getZ(k) * .98); N.push(-nn.getX(k), -nn.getY(k), -nn.getZ(k)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g; })()); }
 
 for (const n in MODERN) { const old = B[n]; B[n] = (k, t) => t < 3 ? old(k, t) : MODERN[n](k, t, { pad, flag, lamp, door, hall }); }
-Object.assign(B, CITY); B.dock = (k, t) => dock(k, t);
-export function buildingModel(type, tier, bare) { const k = new Kit(); B[type](k, tier); if (!bare && !BUILDINGS[type].walk && !BUILDINGS[type].shore && !BUILDINGS[type].city && type !== 'wall' && type !== 'gate') skirt(k, BUILDINGS[type].s, tier); const g = k.build(); g.userData.smokes = k.smokes || []; return g; }
+Object.assign(B, CITY); { const H = { pad, flag, lamp, door, hall, crate, barrel, car, planter, smoke, chimney }; for (const L of [INDUSTRY, HOMES]) for (const n in L) B[n] = (k, t) => L[n](k, t, H); } B.dock = (k, t) => dock(k, t);
+export const lookOf = b => b.type === 'house' ? ['house', 'house1', 'house2'][b.id * 7 % 11 % 3] : b.type; // which design a building uses
+export function buildingModel(look, tier, bare) { const k = new Kit(), type = look.replace(/\d$/, ''); B[look](k, tier); if (!bare && !BUILDINGS[type].walk && !BUILDINGS[type].shore && !BUILDINGS[type].city && type !== 'wall' && type !== 'gate') skirt(k, BUILDINGS[type].s, tier); const g = k.build(); g.userData.smokes = k.smokes || []; return g; }
 export const BUILDING_TYPES = Object.keys(B);
 
 // --- nature & resource nodes. Each returns Kit; several variants per type.
