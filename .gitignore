@@ -8,3 +8,4 @@ video/parts/
 video/voiceover/*
 !video/voiceover/notes.json
 video/roughcut.mp4
+relay/out/

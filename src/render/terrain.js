@@ -73,14 +73,15 @@ export class Terrain {
   }
   scorch(x, z, r, a = 1) { this.scorches.push([x, z, r, a]); if (this.scorches.length > 160) this.scorches.shift(); this.bldVer = -1; }
   updateUse(sim) { // ground-use map, 2 pixels per tile: r = dirt around buildings, g = scorch, b = road, a = road * era (0 track, .45 cobble, .9 asphalt)
-    if (this.bldVer === sim.bldVer) return; this.bldVer = sim.bldVer; const N = this.N * 2, d = this.useTex.image.data; d.fill(0);
+    if (this.bldVer === sim.bldVer) return; this.bldVer = sim.bldVer; const N = this.N * 2, d = this.useTex.image.data; if (sim.stomp && this.base) d.set(this.base); else d.fill(0);
     const st = (x, z, r, ch, a, hard, era) => { x *= 2; z *= 2; r *= 2; for (let j = Math.max(0, z - r | 0); j <= Math.min(N - 1, z + r); j++) for (let i = Math.max(0, x - r | 0); i <= Math.min(N - 1, x + r); i++) { const q = Math.hypot(i + .5 - x, j + .5 - z) / r; if (q < 1) { const k = (j * N + i) * 4 + ch, v = Math.min(255, (hard ? (1 - q) * 330 : (1 - q * q) * 300) * a); if (v > d[k]) { d[k] = v; if (hard) d[k + 1] = v * era; } } } };
+    if (sim.stomp && this.base) { for (const s of this.scorches) st(s[0], s[1], s[2], 1, s[3]); this.useTex.needsUpdate = true; return; } /* the streets stay when the city falls */
     for (const b of sim.blds) if (b.type !== 'wall') st(b.x, b.z, b.s * .5 + 1.6, 0, .9); for (const s of this.scorches) st(s[0], s[1], s[2], 1, s[3]);
     this.links = [];
     for (const P of sim.players) { // join each building to the nearest one that already has a road
       const l = P.blds.filter(b => !['wall', 'gate', 'farm', 'oilwell', 'umine'].includes(b.type)).sort((a, b) => (b.type === 'tc') - (a.type === 'tc')), on = l.splice(0, 1), era = P.age < 1 ? 0 : P.age < 3 ? .45 : .9, w = P.age < 1 ? .8 : P.age < 3 ? .95 : 1.15;
       while (l.length) { let bi = 0, bj = null, bd = 1e9; for (let i = 0; i < l.length; i++) for (const o of on) { const q = Math.hypot(l[i].x - o.x, l[i].z - o.z); if (q < bd) { bd = q; bi = i; bj = o; } } const b = l.splice(bi, 1)[0]; on.push(b); if (bd > 24) continue; const L = Math.ceil(bd * 2.5), nx = -(b.z - bj.z) / bd, nz = (b.x - bj.x) / bd; this.links.push([bj.x, bj.z, b.x, b.z, Math.sin(b.id * 1.7) * Math.min(1.1, bd * .09), nx, nz]); for (let i = 0; i <= L; i++) { const t = i / L, o = Math.sin(t * 3.1416) * Math.sin(b.id * 1.7) * Math.min(1.1, bd * .09); st(bj.x + (b.x - bj.x) * t + nx * o, bj.z + (b.z - bj.z) * t + nz * o, w, 2, 1, 1, era); } }
-    } this.useTex.needsUpdate = true;
+    } if (sim.stomp) this.base = d.slice(); this.useTex.needsUpdate = true;
   }
   dispose() { this.mesh.geometry.dispose(); this.mat.dispose(); this.water.geometry.dispose(); this.water.material.dispose(); for (const t of [this.fogTex, this.useTex, this.hTex]) t.dispose(); }
 }

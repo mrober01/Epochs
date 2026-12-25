@@ -22,7 +22,10 @@ A real-time strategy game that runs from mud huts to motherships. Free, no accou
 |---|---|---|
 | 🎲 **Surprise me** | One tap | Something quick starts right away |
 | 💥 **Smash!** | 90 seconds | Knock a city down with meteors, tornadoes and a giant dinosaur. You can't lose |
+| 🦖 **Dino Stomp** | 90 seconds | Build a city (era, size, land, time of day), then be the dinosaur that flattens it |
+| 🤔 **Who Would Win?** | 1 min | 100 knights or 3 tanks? Pick two armies or one of 36 ready-made fights, guess, and watch |
 | ⚡ **Blitz** | 5 min | A whole war. You start with a town and an army; knocking down buildings scores the most |
+| 🌋 **Chaos** | 5 min | Blitz with something wild every 25 seconds: tornadoes, meteors, a dinosaur, or a gift |
 | 🥊 **Battle Arena** | 5 min | No base. Buy an army, press Fight, best of five |
 | 🏯 **Last Stand** | 12 min | Hold your town through 12 waves and their bosses. Pick a bonus after each one |
 | 📅 **Daily Challenge** | Varies | A Last Stand with a twist and a Smash! city, new every day and the same for everyone |

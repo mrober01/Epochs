@@ -1,5 +1,6 @@
 // Damage, projectiles, superweapon strikes, fallout.
 import { smashed } from './smash.js';
+import { stomped } from './stomp.js';
 import { UNITS, BUILDINGS, DMG, AGE_ATK, AGE_DT, AGE_PROJ, STRIKES, ABILITIES, rankOf } from './data.js';
 import { setOrder } from './units.js';
 import { gunners, leave } from './garrison.js';
@@ -35,7 +36,7 @@ export function hurt(sim, e, amt, dt, sp, sid) {
   if (sid && sp !== undefined && sp !== e.p) { const s = sim.ents.get(sid); if (s && !s.dead && s.k !== 'r') react(sim, e, d, s, isB); }
 }
 export function kill(sim, e, sp, sid) {
-  if (e.dead) return; if (sim.smash) smashed(sim, e); const P = sim.players[e.p], K = sp !== undefined && sp !== e.p ? sim.players[sp] : null;
+  if (e.dead) return; if (sim.smash) smashed(sim, e); if (sim.stomp) stomped(sim, e); const P = sim.players[e.p], K = sp !== undefined && sp !== e.p ? sim.players[sp] : null;
   if (e.k === 'b') {
     sim.removeBuilding(e); if (e.gar) leave(sim, e, .35); P.st.bLost++; if (K) K.st.razed++; sim.emit('bdie', { x: e.x, z: e.z, s: e.s, k: e.type, p: e.p });
     if (BUILDINGS[e.type].melt && e.done >= 1) { sim.emit('melt', { x: e.x, z: e.z, p: e.p }); detonate(sim, e.x, e.z, 7, 2200, e.p, 'nuke'); }

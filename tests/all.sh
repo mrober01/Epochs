@@ -18,6 +18,9 @@ garrison node tests/garrison.test.mjs
 fight node tests/fight.test.mjs
 modes node tests/modes.test.mjs
 weapons node tests/weapons.test.mjs
+chaos node tests/chaos.test.mjs
+stomp node tests/dino.test.mjs
+who node tests/who.test.mjs
 blitz-rules node tests/blitz.test.mjs rules
 blitz-nothing node tests/blitz.test.mjs nothing
 blitz-attack node tests/blitz.test.mjs attack
@@ -33,6 +36,7 @@ for s in lesson move bar place; do for m in up side desk; do echo "drag-$m-$s no
 for m in auto touch mouse save low; do echo "ui-$m node tests/ui.test.mjs $m"; done
 for i in 0 1 2 3; do echo "layout-$i env PART=$i node tests/layout.test.mjs"; echo "layout-simple-$i env PART=$i SIMPLE=1 node tests/layout.test.mjs"; done
 for m in up side desk small; do echo "smash-$m node tests/smashui.test.mjs $m"; done
+for m in up side desk small; do echo "stomp-$m node tests/stompui.test.mjs $m"; echo "who-$m node tests/whoui.test.mjs $m"; done
 for m in up side desk; do echo "quick-$m node tests/quick.test.mjs $m"; done
 for m in up side desk "up simple" "side simple"; do echo "select-${m// /-} node tests/select.test.mjs $m"; done
 echo "troops node tests/troops.test.mjs"; echo "cinema node tests/cinema.test.mjs"; echo "dist node tests/dist.test.mjs" ) | xargs -P 5 -L 1 bash -c 'run "$@"' _ &

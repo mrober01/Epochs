@@ -4,6 +4,9 @@ import { U, HASH_GLSL, FOG_GLSL, Kit, M, Batch } from './kit.js';
 import { dinoModel, funnel } from './monsters.js';
 import { flyY } from '../sim/combat.js';
 import { UNITS, BUILDINGS } from '../sim/data.js';
+import { POWERS } from '../sim/modes.js';
+import { EVENTS } from '../sim/chaos.js';
+import { StompView } from './dino.js';
 const R = Math.random, rr = (a, b) => a + R() * (b - a);
 
 class Particles { // one draw call; premultiplied alpha lets smoke and fire share it (add = 1 means glow)
@@ -60,6 +63,7 @@ export class FX {
 
   event(e, sim) {
     const h = sim.height(e.x || 0, e.z || 0), y = Math.max(0, h); if (e.t !== 'nuke' && e.t !== 'launch' && e.x !== undefined && !this.visible(e.x, e.z)) return;
+    if (sim.stomp && this.hero) this.hero.event(e, sim, y);
     switch (e.t) {
       case 'fire': { const fx = e.x + Math.sin(e.d) * .6, fz = e.z + Math.cos(e.d) * .6, fy = y + e.y; if (e.k === 'arrow' || e.k === 'farrow' || e.k === 'boulder' || e.k === 'bomb' || e.k === 'airbomb') break;
         if (e.k === 'arc') { this.bolt([fx, fy, fz], [e.tx, Math.max(0, sim.height(e.tx, e.tz)) + e.y1, e.tz], .055); this.P.add(fx, fy, fz, { s0: .5, s1: .15, life: .2, r: 1.6, g: 3, b: 6, add: 1, pop: 1, hard: 1 }); break; }
@@ -77,8 +81,8 @@ export class FX {
       case 'zap': for (let i = 1; i < e.pts.length; i++) { const p = q => [q[0], Math.max(0, sim.height(q[0], q[2])) + q[1], q[2]], a = p(e.pts[i - 1]), b = p(e.pts[i]); this.bolt(a, b, .04); this.puff(b[0], b[1], b[2], 4, { sp: 2, up: 1.4, s0: .07, s1: .02, life: .3, r: 1.6, g: 3, b: 6, add: 1, hard: 1, gr: 5 }); } this.light(e.x, y + 1.5, e.z, 9, '#8fc8ff'); break;
       case 'melee': if (R() < .5) this.puff(e.x, y + .6, e.z, 2, { sp: 1.6, up: 1, s0: .04, s1: .02, life: .2, r: 5, g: 4, b: 2, add: 1, hard: 1 }); break;
       case 'udie': { const d = UNITS[e.k]; if (d.naval) { const w = d.r; if (d.age > 1) this.boom(e.x, .5, e.z, w * 1.8); this.chunks(e.x, .5, e.z, 9, 3.6); for (let i = 0; i < 4; i++) this.puff(e.x + rr(-w, w), .1, e.z + rr(-w, w), 9, { sp: 1.5, up: 4, s0: .2, s1: .8, life: 1.3, r: .95, g: 1, b: 1, a: .6, gr: 7, drag: .5 }); break; } if (d.cls === 'veh' || d.cls === 'air') { const fy = d.fly ? flyY(e.k) : .4; this.boom(e.x, y + fy, e.z, d.r * 1.7); this.chunks(e.x, y + fy, e.z, 6, 3.6); if (!d.fly) this.view.terrain.scorch(e.x, e.z, d.r * 1.6, .7); if (d.r > 1.2) this.quake(e.x, e.z, .5); } else if (d.cls === 'siege') { this.chunks(e.x, y + .5, e.z, 6, 2.6); this.puff(e.x, y + .3, e.z, 5, { sp: 1.2, up: .8, s0: .2, s1: .8, life: 1, r: .5, g: .42, b: .33, a: .5 }); } else this.puff(e.x, y + .3, e.z, 3, { sp: .7, up: .4, s0: .1, s1: .4, life: .6, r: .5, g: .4, b: .32, a: .4 }); break; }
-      case 'bdie': { this.puff(e.x, y + .3, e.z, 10 * e.s, { jit: e.s * .4, sp: e.s * .9, up: 1.6, s0: .5, s1: e.s * .6 + .4, life: 2.6, r: .5, g: .45, b: .39, a: .7, pri: 1 }); this.chunks(e.x, y + .8, e.z, e.s * 6, 3 + e.s * .5); if (e.s > 1) { this.boom(e.x, y + .6, e.z, e.s * .7); this.view.terrain.scorch(e.x, e.z, e.s * .7, .8); this.quake(e.x, e.z, .1 * e.s); } break; }
-      case 'stomp': this.puff(e.x, y + .1, e.z, 7, { jit: .6, sp: 4, up: .5, s0: .3, s1: 1.1, life: .8, r: .6, g: .52, b: .42, a: .5 }); this.quake(e.x, e.z, .22); break;
+      case 'bdie': { this.puff(e.x, y + .3, e.z, 10 * e.s, { jit: e.s * .4, sp: e.s * .9, up: 1.6, s0: .5, s1: e.s * .6 + .4, life: 2.6, r: .5, g: .45, b: .39, a: .7, pri: 1 }); this.chunks(e.x, y + .8, e.z, e.s * 6, 3 + e.s * .5); if (e.s > 1) { if (!sim.stomp) this.boom(e.x, y + .6, e.z, e.s * .7); else if (this.t - (this.sparkT || 0) > .3) { this.sparkT = this.t; this.boom(e.x, y + .6, e.z, e.s * .3); } /* a roar fells many at once: dust, no white screen */ this.view.terrain.scorch(e.x, e.z, e.s * .7, .8); this.quake(e.x, e.z, .1 * e.s); } break; }
+      case 'stomp': if (sim.stomp) break; this.puff(e.x, y + .1, e.z, 7, { jit: .6, sp: 4, up: .5, s0: .3, s1: 1.1, life: .8, r: .6, g: .52, b: .42, a: .5 }); this.quake(e.x, e.z, .22); break;
       case 'scity': { const c = sim.N / 2; if (e.n) for (const b of sim.blds) if (R() < .7) this.puff(b.x, Math.max(0, sim.height(b.x, b.z)) + .2, b.z, 4, { jit: b.s * .4, sp: b.s * .6, up: 1.4, s0: .3, s1: 1, life: 1.1, r: .9, g: .84, b: .72, a: .45 }); break; }
       case 'sflat': this.fireworks(sim.N / 2, sim.N / 2, 10); break;
       case 'built': this.puff(e.x, y + .2, e.z, 5 * e.s, { jit: e.s * .5, sp: e.s * .5, up: .9, s0: .2, s1: .8, life: 1, r: .85, g: .78, b: .65, a: .4 }); break;
@@ -107,7 +111,7 @@ export class FX {
   quake(x, z, s) { const c = this.view.cam, d = Math.hypot(c.x - x, c.z - z); this.shake = Math.min(1.4, Math.max(this.shake, s * Math.max(0, 1 - d / (40 + c.dist)))); }
   nuke(x, y, z, r, hole) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), fireMat()); f.renderOrder = 4; const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 6, 60).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(hole ? 2 : 4, hole ? 1 : 3, hole ? 5 : 2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); f.position.set(x, y + .5, z); ring.position.set(x, y + .6, z); this.scene.add(f, ring);
-    this.nukes.push({ x, y, z, r, t: 0, f, ring, hole, em: 0 }); this.quake(x, z, hole ? 1 : 1.5); const c = this.view.cam; const soft = this.view.sim.smash ? .22 : 1; /* explosions follow each other all the time there: no white screens */ if (Math.hypot(c.x - x, c.z - z) < 70) this.flash = Math.max(this.flash, (hole ? .5 : 1) * soft); this.view.terrain.scorch(x, z, r * .95, 1); this.light(x, 6, z, 400 * soft); if (this.lights[0]) for (const l of this.lights) l.distance = 60;
+    this.nukes.push({ x, y, z, r, t: 0, f, ring, hole, em: 0 }); this.quake(x, z, hole ? 1 : 1.5); const c = this.view.cam; const soft = this.view.sim.smash || this.view.sim.stomp ? .22 : 1; /* explosions follow each other all the time there: no white screens */ if (Math.hypot(c.x - x, c.z - z) < 70) this.flash = Math.max(this.flash, (hole ? .5 : 1) * soft); this.view.terrain.scorch(x, z, r * .95, 1); this.light(x, 6, z, 400 * soft); if (this.lights[0]) for (const l of this.lights) l.distance = 60;
   }
   update(sim, dt, alpha, speed) {
     this.t += dt; const S = this.S, P = this.P, B = this.B, T = sim.tick + alpha; for (const k in B) B[k].begin(); P.mat.uniforms.uLit.value = .35 + .75 * (1 - U.uNight.value * .8);
@@ -119,6 +123,11 @@ export class FX {
       else if (q.k === 'shell') { const c = at(Math.max(0, t - .05)); S.seg(c[0], c[1], c[2], a[0], a[1], a[2], .035, 5, 2.4, .7); }
       else if (B[q.k]) { B[q.k].push(a[0], a[1], a[2], yaw, 1, 0, 0, 0, 0, 1, 1, 1, 0, pit); if (q.k === 'torpedo' && R() < dt * 40) P.add(a[0], .06, a[2], { s0: .08, s1: .35, life: 1.6, r: .95, g: 1, b: 1, a: .45 }); if (q.k === 'rocket' && R() < dt * 45 * this.dens) P.add(a[0] - dx, a[1] - dy, a[2] - dz, { s0: .07, s1: .3, life: .7, r: .82, g: .82, b: .84, a: .4 }); if (q.k === 'farrow' && R() < dt * 50 * this.dens) P.add(a[0], a[1], a[2], { s0: .12, s1: .03, life: .35, r: 4, g: 1.5, b: .3, add: 1, cool: .8 }); if (q.k === 'firerocket' && R() < dt * 60 * this.dens) P.add(a[0] - dx, a[1] - dy, a[2] - dz, { s0: .14, s1: .4, life: .8, r: 3.4, g: 1.2, b: .3, add: 1, cool: 2.4, a: .6 }); if (q.k === 'void' && R() < dt * 60 * this.dens) { const an = R() * 6.28; P.add(a[0] + Math.cos(an) * .6, a[1] + Math.sin(an) * .6, a[2], { vx: -Math.cos(an) * 2, vy: -Math.sin(an) * 2, s0: .1, s1: .02, life: .3, r: 1.8, g: .8, b: 4.5, add: 1 }); } if (q.k === 'boulder' && R() < dt * 12) P.add(a[0], a[1], a[2], { s0: .1, s1: .3, life: .5, r: .6, g: .55, b: .45, a: .3 }); }
     }
+    if (sim.stomp) (this.hero || (this.hero = new StompView(this))).update(sim, dt, alpha);
+    // chaos: the announced place stays marked on the ground until it hits
+    if (sim.chaos && sim.chaos.k) { const C = sim.chaos, g = EVENTS[C.k] && EVENTS[C.k].good, r = (POWERS[C.k] || POWERS.barrage).r, y = Math.max(0, sim.height(C.x, C.z)) + .15, pu = .6 + .4 * Math.sin(this.t * 7), c = g ? [.08, .9, .2] : [1.1, .07, .04]; // brighter colours turn white
+      for (let i = 0; i < 40; i++) { const a = i * 6.2832 / 40, b = a + 6.2832 / 40 * .55; S.seg(C.x + Math.cos(a) * r, y, C.z + Math.sin(a) * r, C.x + Math.cos(b) * r, y, C.z + Math.sin(b) * r, .16 * pu, c[0], c[1], c[2]); }
+      S.seg(C.x, y, C.z, C.x, y + 12, C.z, .07, c[0] * .6, c[1] * .6, c[2] * .6); }
     // superweapons in flight
     const live = new Set(), dinos = []; for (const s of sim.strikes) {
       const t = s.t + alpha * .1; if (s.k === 'nuke') { const f = t0 => { if (s.air) { const k = Math.min(1, (t0 - 5.4) / 1.6); return [s.sx + (s.x - s.sx) * k, 7.5 * (1 - k * k), s.sz + (s.z - s.sz) * k]; } const k = Math.min(1, t0 / s.dur), H = 34; return [s.sx + (s.x - s.sx) * k * k * (3 - 2 * k), Math.sin(Math.pow(k, .8) * 3.1416) * H, s.sz + (s.z - s.sz) * k * k * (3 - 2 * k)]; }; const a = f(t), b = f(t + .06), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; B.nuke.push(a[0], a[1], a[2], Math.atan2(dx, dz), s.air ? .6 : 1, 0, 0, 0, 0, 1, 1, 1, 0, -Math.atan2(dy, Math.hypot(dx, dz))); if (!s.air) for (let i = 0; i < 2; i++) P.add(a[0] - dx * 3, a[1] - dy * 3, a[2] - dz * 3, { s0: .3, s1: 1.1, life: 2.6, r: 2.5, g: 1.5, b: .9, add: .7, cool: 6, a: .7, pri: 1 }); }
