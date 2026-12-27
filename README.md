@@ -1,6 +1,6 @@
 # EPOCHS: Castle to Cosmos
 
-**▶ Play it now: https://mrober01.github.io/Epochs/** (phone or PC, nothing to install)
+**▶ Play it now, completely free: https://mrober01.github.io/Epochs/** (phone or PC, no account, no ads, nothing to install)
 
 **📲 Install it as an app (phone):** open the link and tap **Install app** on the title screen (or browser menu → *Add to Home Screen*). It opens full-screen, plays offline and updates itself.
 
@@ -10,12 +10,15 @@
 
 | | |
 |---|---|
+| ![Dino Stomp: a giant purple dinosaur flattening a snowy city at night](docs/img/dino.jpg) | ![Who Would Win?: 100 knights charging 3 tanks](docs/img/who.jpg) |
 | ![Soldiers from many ages up close](docs/img/people.jpg) | ![Hero units](docs/img/heroes.jpg) |
 | ![An Atomic Age city](docs/img/city.jpg) | ![A Singularity Age base in the snow](docs/img/future.jpg) |
 | ![A Castle Age town with a mill, a farm, a hospital and a bank](docs/img/town.jpg) | ![Smash!: a giant dinosaur in a snowy town](docs/img/smash.jpg) |
 | ![Last Stand: holding the town against a boss wave](docs/img/stand.jpg) | ![A lamplit town at night with fireworks](docs/img/night.jpg) |
 
-A real-time strategy game that runs from mud huts to motherships. Free, no account, no ads.
+A real-time strategy game that runs from mud huts to motherships, plus quick games you can finish in a minute or two.
+
+**Came from the video?** On the title screen, pick 🦖 **Dino Stomp** or 🤔 **Who Would Win?** Both take about a minute to learn. How the AI test worked is [further down](#made-with-ai).
 
 ## Pick a game
 | | Time | What it is |
@@ -39,6 +42,17 @@ A real-time strategy game that runs from mud huts to motherships. Free, no accou
 **New to this kind of game?** Tap **Yes, show me** on the title screen. A pointing hand teaches you in one minute, and you get a few big buttons with words on them. An easy First Battle comes next. Later, turn off **Simple controls** in Settings to get every button.
 
 **Not sure what to do next?** Press the green button. It suggests a good move and does it for you.
+
+### Dino Stomp
+1. Build your city: era, kind, size, land and time of day. Choose your dinosaur's color too.
+2. Steer by dragging on the screen, or with the mouse button held or WASD. Walk into buildings and they fall.
+3. **ROAR** (Space) hits everything in front of you. **🌀 Tail** (E) hits everything around you.
+4. Keep eating the city to grow. At the third size you can breathe **🔥 fire** (F) while you walk.
+
+You have 90 seconds. Tell us your score!
+
+### Who Would Win?
+Pick one of the 36 ready-made fights, or choose any two armies yourself. Tap the side you think will win, then watch. You can send a fight to a friend as a link.
 
 ### Move your troops
 1. **Drag them.** Put your finger on a soldier, pull, and let go where they should go. The soldiers around them come too. Let go on an enemy to attack.
@@ -90,7 +104,32 @@ If you lose, the game tells you what went wrong and one thing to try. The full g
 - **Your rules:** maps, worlds (even Mars), rivals, teams, pace, time limit, weather, graphics quality, sandbox cheats.
 - **Share a match:** menu → *Share this map* makes a link that starts the same world with the same rivals.
 
+## Made with AI
+This game was made by describing it to Claude (Opus) in plain words. For version 1.9, AI models running on a home PC (DeepSeek and Qwen4, on two RTX 3090 cards) did part of the work, to see if they could replace the expensive one:
+
+| Building "Who Would Win?" | Opus cost | Time |
+|---|---|---|
+| **A.** Opus does everything | $7.57 | 31 min |
+| **B.** Opus manages, the home PC writes the code | $7.71 | 1 h 10 min |
+| **C.** The home PC does almost everything, Opus checks once | $1.93 | 3 h 15 min |
+
+Tried blind, version B was the favorite, and it is the one in the game. For Dino Stomp the home PC was cheaper again ($1.71 against $8.93), but the result looked clearly worse, so Opus improved it before it went in. In short: the home PC did well on rules, and looks still needed the bigger model.
+
+Costs are what the Opus part would cost at API prices, without electricity. It was two features on one computer, so it's a story, not a scientific test.
+
+## Something wrong, or an idea?
+[Open an issue](https://github.com/mrober01/Epochs/issues) and say what phone or browser you use.
+
 ## Development
-Plain JavaScript and Three.js. Run from source with `python3 serve.py`. Pack the single file with `npm install && npm run build`. Rules tests: `npm test`.
+Plain JavaScript and Three.js. You need Python 3 to run it, and Node.js to build or test it.
+
+```
+git clone https://github.com/mrober01/Epochs.git
+cd Epochs
+python3 serve.py      # then open http://localhost:8420
+npm install           # once, before building
+npm run build         # packs the game into dist/Epochs.html
+npm test              # rules tests
+```
 
 MIT License.
